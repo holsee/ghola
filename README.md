@@ -2,9 +2,11 @@
 
 Fit a 3D face from a portrait or camera, then check how the mesh follows a turn or a smile. Ghola runs on your computer.
 
-[![A cyan face mesh follows a head turn in Ghola's mirrored camera overlay](media/screenshots/camera-overlay.png)](media/Ghola.mp4?raw=true)
+[![Ghola demo showing a face split between a portrait and a blue 3D mesh](https://i.ytimg.com/vi/zcXhzKejtNc/maxresdefault.jpg)](https://youtu.be/zcXhzKejtNc)
 
-**[Watch or download the full walkthrough](media/Ghola.mp4?raw=true)** · 3:59 · Silent 1080p MP4 · [Browse all 72 screenshots](media/Features.md)
+**[Watch the Ghola demo on YouTube](https://youtu.be/zcXhzKejtNc)**
+
+[Watch or download the full walkthrough](media/Ghola.mp4?raw=true) · 3:59 · Silent 1080p MP4 · [Browse all 72 screenshots](media/Features.md)
 
 [Install on Windows](#install-on-windows-x64) · [Try the motion sample](#try-the-motion-sample) · [Work with a fit](#work-with-a-fit)
 
@@ -50,6 +52,8 @@ Rotate **Instant** and **Precision** together to see where their profiles differ
 [![Instant and Precision meshes turned to the same angle with their test scores alongside](media/screenshots/linked-rotation.png)](media/screenshots/linked-rotation.png)
 
 ### Check the camera alignment
+
+[![A cyan face mesh follows a head turn in Ghola's mirrored camera overlay](media/screenshots/camera-overlay.png)](media/screenshots/camera-overlay.png)
 
 Freeze the overlay and lower the wire opacity to inspect the lips. In **Auto Refine**, compare both check angles before accepting or discarding a change.
 
