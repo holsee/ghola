@@ -1,0 +1,47 @@
+<style>
+*{box-sizing:border-box}:host{display:block;min-height:100dvh;font:16px "Segoe UI",sans-serif;color:#102944;margin:0;background:#f3f7fc}
+header,footer,section,.row{display:flex;align-items:center;gap:20px}
+header{background:white;padding:18px 4vw;border-bottom:1px solid #d9e4f0}
+header strong{font-size:clamp(21px,1.7vw,34px);letter-spacing:-1px}
+header span{border-left:1px solid #d7e0ee;padding-left:20px;font-weight:600;color:#425c79}
+button{border:1px solid #cfdaea;font:600 16px "Segoe UI";background:white;border-radius:11px;min-height:46px;padding:0 21px;color:inherit;cursor:pointer}
+button:hover{border-color:#145ce3}#exit{margin-left:auto}
+main{margin:auto;width:92%;min-height:calc(100dvh - 88px);display:flex;flex-direction:column;justify-content:center;padding:24px 0}
+h1{font-size:clamp(26px,2.2vw,48px);margin:0 0 6px;letter-spacing:-.035em}
+p{margin:0;color:#516880;font-size:clamp(15px,1.1vw,23px)}
+section{display:grid;grid-template-columns:1.32fr 1fr;gap:2vw;margin:4vh 0 3vh}
+figure{margin:0;min-width:0}figcaption{font-weight:600;font-size:clamp(16px,1.16vw,24px);margin-bottom:13px}
+video,#mesh{display:block;width:100%;height:auto;object-fit:contain;border-radius:18px;overflow:hidden}
+video{aspect-ratio:16/9;background:#172636}
+#mesh{aspect-ratio:1.3468;background:radial-gradient(ellipse,#fff,#deedff);pointer-events:none;border:1px solid #d3e1f0}
+#toggle{background:#195dea;color:white;border-color:#195dea;min-width:110px}
+footer{background:white;padding:16px 20px;border-radius:18px;box-shadow:0 4px 18px #133e6010;border:1px solid #dce6f4}
+#time{font-variant-numeric:tabular-nums;font-weight:600}
+input{flex:1;min-width:0;accent-color:#195dea}
+#wire[aria-pressed=true]{color:#195dea;background:#edf4ff}
+@media(max-width:780px){header{gap:10px;padding:10px 4%}header span{font-size:13px;padding-left:9px}main{min-height:0;padding:14px 0}section{grid-template-columns:1fr;margin:15px 0;gap:13px}figure{width:min(100%,52vh);margin:auto}figcaption{margin-bottom:6px}button{font-size:14px;padding:0 12px;min-height:40px}footer{flex-wrap:wrap;gap:9px;padding:12px}input{flex-basis:100%;order:-1}#toggle{min-width:72px}#time{font-size:12px;margin-left:auto}h1{font-size:22px}p{font-size:14px}#wire{order:4}#exit{white-space:nowrap}}
+
+figcaption{display:flex;align-items:center;justify-content:space-between;min-height:38px}
+#wire{min-height:35px;font-size:14px;padding:0 14px}
+#wire[aria-pressed=true]{background:#145de5;color:white;border-color:#145de5}
+#mesh canvas{display:block}
+@media(max-width:780px){
+ header{padding:6px 4%}main{padding:8px 0;min-height:0}
+ h1{font-size:20px}p{display:none}
+ section{gap:6px;margin:6px 0 10px}figure{width:min(100%,max(220px,calc((100dvh - 260px)/1.31)));margin:auto}
+ figcaption{min-height:24px;margin-bottom:4px;font-size:14px}
+ #wire{font-size:12px;min-height:30px;padding:0 10px}
+ footer{padding:6px 10px;gap:5px}button{min-height:36px}
+}
+@media(min-width:781px) and (max-height:800px){
+ header{padding:7px 4%}main{min-height:calc(100dvh - 64px);padding:10px 0}
+ section{margin:12px 0}footer{padding:8px 14px}
+}
+</style><header><strong>Ghola</strong><span>Face mesh studio</span><button id="exit">Exit sample</button></header>
+<main>
+<h1>Synthetic motion sample</h1><p>The blue 3D face follows the video. Switch the grid on or off above the mesh.</p>
+<section><figure><figcaption>Synthetic video &middot; Created with Grok</figcaption><video id="film" muted playsinline preload="auto" src="/pilot.mp4"></video></figure>
+<figure><figcaption>3D face mesh<button id="wire" aria-pressed="true">Wireframe on</button></figcaption><div id="mesh"></div></figure></section>
+<footer><button id="toggle" disabled>Loading…</button><button id="restart" disabled>Replay</button><input aria-label="Playback position" id="seek" type="range" min="0" max="240" value="0" disabled><span id="time">0:00 / 0:10</span></footer>
+<div hidden><input id="angle"><output id="degrees"></output><button id="in"></button><button id="out"></button><button id="transparent"></button><button id="reset"></button><div id="opacityPanel" hidden><input id="opacity"><output id="opacityValue"></output></div></div>
+</main>

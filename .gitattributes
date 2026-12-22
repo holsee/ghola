@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.jpg binary
+*.gif binary
+*.mp4 binary
+*.npz binary
+LICENSE.md -text

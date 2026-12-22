@@ -1,0 +1,73 @@
+# Ghola
+
+Fit a 3D face from a portrait or camera, then check how the mesh follows a turn or a smile. Ghola runs on your computer.
+
+[![A cyan face mesh follows a head turn in Ghola's mirrored camera overlay](media/screenshots/camera-overlay.png)](media/Ghola.mp4?raw=true)
+
+**[Watch or download the full walkthrough](media/Ghola.mp4?raw=true)** · 3:59 · Silent 1080p MP4 · [Browse all 72 screenshots](media/Features.md)
+
+[Install on Windows](#install-on-windows-x64) · [Try the motion sample](#try-the-motion-sample) · [Work with a fit](#work-with-a-fit)
+
+The walkthrough feeds a prerecorded synthetic avatar into a simulated webcam. Ghola fits the face and draws the mesh directly over the feed. For guided poses and expressions, the recording holds a selected frame at each prompt.
+
+## Install on Windows x64
+
+Use Python 3.12 with the Windows Python launcher, Git, curl and a recent Edge browser. Allow several GB for packages, models and the fitter. From the repository root in PowerShell run
+
+```powershell
+.\Setup.cmd
+.\Start.cmd
+```
+
+Open [the local studio](http://127.0.0.1:18658/) and keep the terminal open. Stop it with Ctrl+C. After the first setup, run only Start.cmd. To use a different free loopback port set `$env:GHOLA_PORT = '18767'` before starting and use that port in the URL.
+
+Setup installs pinned packages into `.venv`, fetches a pinned Google GNM revision into `.fitdeps`, verifies model downloads with SHA-256 and builds topology, lip contact and sample animation files locally. If you already have the five files named in [prepare.py](prepare.py), point `GHOLA_MODEL_CACHE` at their directory to reuse them. Setup still needs network access for Git and pip. For a Python installation without the launcher, create `.venv` with `python -m venv .venv` first.
+
+## Try the motion sample
+
+[![The prerecorded subject turns and smiles beside a separate blue 3D head in the motion player](media/preview.gif)](media/Ghola.mp4?raw=true)
+
+[Watch or download the Demo](https://github.com/holsee/ghola/blob/main/media/Ghola-v0.1.0.mp4?raw=true)
+
+1. Open **Synthetic motion sample** in the studio. Playback starts automatically. The synthetic clip needs no camera permission.
+2. Watch the face turn, then pause and drag the timeline to the smile. Toggle **Wireframe** above the blue face to inspect the underlying shape.
+3. Select **Replay** to start again or **Exit sample** to return to your previous selection.
+
+The viewer displays the original video and a separate 3D head. Setup fits a neutral portrait and tracks all 241 video frames. The video clock selects each pose and expression. Differences around the eyes and mouth reflect the fit. The sample demonstrates motion only. Precision and Auto Refine use their own guided captures.
+
+## Work with a fit
+
+Choose a sample or a clear front-facing photo. Drag the head to turn it and use the wheel to zoom. For live tracking select **Use camera** and grant permission. Follow the guided Precision poses, compare the instant and precision fits and keep the one you prefer. You can undo an accepted refinement. Stop the camera when finished.
+
+The server binds to loopback. Images and motion are processed locally. Saving a fit writes face data to this browser's local storage for this origin. Use the profile controls to review or delete it. Keep the service local and use only images you have permission to process.
+
+WebGL 2 gives the smoothest motion. Without it the viewer draws the same geometry in software. Slower systems may skip frames to follow the video clock.
+
+### Compare fits
+
+Rotate **Instant** and **Precision** together to see where their profiles differ, then choose the fit you prefer.
+
+[![Instant and Precision meshes turned to the same angle with their test scores alongside](media/screenshots/linked-rotation.png)](media/screenshots/linked-rotation.png)
+
+### Check the camera alignment
+
+Freeze the overlay and lower the wire opacity to inspect the lips. In **Auto Refine**, compare both check angles before accepting or discarding a change.
+
+[![Auto Refine compares the original overlay with a camera-only adjustment and shows cheek, jaw and landmark errors](media/screenshots/camera-recommendation.png)](media/screenshots/camera-recommendation.png)
+
+[Explore the full feature gallery](media/Features.md) for guided poses, expression controls and saved profiles.
+
+## Checks
+
+With the studio running, open a second PowerShell terminal in the same directory. Set the same port there if you changed it. The browser tests use Edge and synthetic inputs.
+
+```powershell
+.\.venv\Scripts\python -m pip install playwright==1.66.1
+.\.venv\Scripts\python test_fit.py
+.\.venv\Scripts\python test_guidance.py
+.\.venv\Scripts\python test_pilot.py
+.\.venv\Scripts\python test_precision.py
+.\.venv\Scripts\python test_auto_ui.py
+```
+
+See [release notes](CHANGELOG.md), the [O'Saasy licence](LICENSE.md) and [third-party and media notices](NOTICES.md).

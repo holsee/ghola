@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/next/profile.svg"><title>Ghola • Face mesh studio</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/next/precision.css">
+</head>
+<body>
+<header>
+  <div class="brand" aria-label="Ghola"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="18" cy="18" r="16"/><ellipse cx="18" cy="18" rx="8" ry="16" transform="rotate(28 18 18)"/><ellipse cx="18" cy="18" rx="16" ry="7" transform="rotate(28 18 18)"/></svg>Ghola</div>
+  <div class="subtitle">Face mesh studio</div>
+  <span class="private"><i data-icon="lock"></i>Local processing</span>
+</header>
+<main>
+<aside>
+  <div id="standard">
+  <div class="section"><h1>Identity</h1><span class="pill" id="mode">Sample 01</span></div>
+  <div class="preview">
+    <img class="backdrop" src="image_01.jpg" alt="">
+    <img id="source" alt="Selected synthetic portrait" src="image_01.jpg"><video hidden muted playsinline></video>
+    <div class="corners"></div>
+    <div id="live" hidden>● LIVE</div>
+  </div>
+  <div id="samples" aria-label="Synthetic sample portraits"></div>
+  <button id="pilot" style="color:white;background:#145de5">&#9655; &nbsp; Synthetic motion sample</button>
+  <input type="file" hidden id="file" accept="image/png,image/jpeg,image/webp">
+  <button id="photo" class="primary"><i data-icon="upload"></i>Choose photo</button>
+  <button id="camera"><i data-icon="camera"></i>Use camera</button>
+  <button id="fit" hidden>Fit current face</button>
+  <button id="precision">◎ &nbsp; Precision calibration</button>
+  <div id="refined" hidden><button id="undoFit">Undo refinement</button><button id="saveFit">Save refined fit</button></div>
+  <button id="loadFit" hidden>Load refined fit</button>
+  <button id="deleteFit" hidden>Delete saved refinement</button>
+  <button id="reopen" hidden>Compare fits</button>
+  <div id="hint">For best results, face forward in soft light. Your images stay on this device.</div>
+  <div class="divider"></div>
+  <div class="section"><h2>Expression</h2><output id="percent">100%</output></div>
+  <input id="amount" type="range" min="0" max="100" value="100" aria-label="Expression strength">
+  <button id="play"><i data-icon="play"></i>Play motion</button>
+  <select id="quality" aria-label="Live expression driver" hidden>
+    <option value="/track">Fast · Approximate motion</option>
+    <option value="/regress">GMR · Slower, direct fit</option>
+  </select>
+  <div id="detail">Set to 0% for the neutral face.</div>
+  </div>
+  <div id="review" hidden>
+    <div class="eyebrow">Identity comparison</div>
+    <h1>Check the fit</h1>
+    <p id="kind"></p>
+    <div class="switch"><button id="onlyA">A</button><button id="both">Side by side</button><button id="onlyB">B</button></div>
+    <div class="card">
+      <strong>Held-out landmark error</strong>
+      <p id="counts"></p>
+      <div class="row">A &nbsp; Instant <b id="scoreA"></b></div><div class="bar"><b></b></div>
+      <div class="row">B &nbsp; Precision <b id="scoreB"></b></div><div class="bar blue"><b></b></div>
+      <strong id="diff"></strong>
+      <p id="worse"></p>
+      <details><summary>How this is measured</summary>
+        <p>Mean distance to GLR points as a percentage of the confident landmark box diagonal. Both faces use the same expression estimate and camera rules on unseen frames. Lower is better. This tests 2D agreement with the fitting model, not true 3D accuracy.</p>
+        <div id="scores"></div>
+      </details>
+    </div>
+    <button class="primary" id="keep">Keep Precision</button>
+    <button id="revert">Use Instant</button>
+    <button id="discard">Discard comparison</button>
+    <p>These choices last in this tab. Save a profile only if you want to reuse it.</p>
+    <button id="save">Save both fits on device</button>
+    <button id="forget" hidden>Delete saved profile</button>
+  </div>
+</aside>
+<section id="stage" aria-label="Ghola 3D mesh viewer">
+  <div class="meta"><div class="status"><b></b><span id="status" role="status">Loading mesh…</span></div>
+    <div class="stats">GNM Head v4.0 &nbsp; / &nbsp; 17,821 vertices</div>
+  </div>
+  <div class="tools">
+    <button id="overlay" hidden aria-pressed="false">Camera overlay</button>
+    <button id="wire" aria-label="Wireframe" aria-pressed="true" title="Toggle quad grid"><i data-icon="mesh"></i><span>Wireframe on</span></button>
+    <button id="transparent" aria-label="Transparency" aria-pressed="false" aria-controls="opacityPanel" title="Toggle skin transparency"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 8l4-4m-4 9 7-7m-7 12 9-9m-6 11 6-6"/></svg><span>Transparency</span></button>
+    <label id="opacityPanel" hidden>Skin transparency <output id="opacityValue" for="opacity">65%</output><input id="opacity" aria-label="Skin transparency" type="range" min="0" max="100" value="65"></label>
+    <button id="reset" title="Reset view" aria-label="Reset view"><i data-icon="reset"></i></button>
+  </div>
+  <div id="alignment" hidden>
+    <div id="frame"><canvas aria-label="Mirrored camera frame"></canvas><canvas aria-label="Projected mesh"></canvas></div>
+    <div id="alignTools"><label>Wire opacity <output id="alphaLabel">68%</output><input type="range" id="alpha" min="0" max="100" value="68"></label><button id="freeze" disabled>Freeze</button><button id="auto" class="primary">Auto Refine</button></div>
+  </div>
+  <div id="viewer"></div>
+  <div id="tags" hidden><span>A &nbsp; Instant</span><span>B &nbsp; Precision</span></div>
+  <div class="dock">
+    <i data-icon="orbit"></i><input id="angle" type="range" min="-180" max="180" value="0" aria-label="Rotate view">
+    <output id="degrees">0°</output><span></span>
+    <button id="out" title="Zoom out" aria-label="Zoom out"><i data-icon="minus"></i></button>
+    <button id="in" title="Zoom in" aria-label="Zoom in"><i data-icon="plus"></i></button>
+  </div>
+  <div id="message" role="alert" hidden></div>
+</section>
+</main>
+<dialog id="inspectFit">
+  <div class="eyebrow">Auto Refine &nbsp; / &nbsp; Camera off</div>
+  <h1 id="decision"></h1><p id="reason"></p>
+  <div class="pair"><figure><canvas></canvas><figcaption>Original</figcaption></figure><figure><canvas></canvas><figcaption id="variant"></figcaption></figure></div>
+  <div class="compareControls"><select aria-label="Check angle" id="checkAngle"><option>Left and down</option><option>Right and up</option></select>
+  <label>Wire <input aria-label="Preview wire opacity" type="range" id="previewAlpha" min="0" max="100" value="62"></label></div>
+  <table><caption>Average error on two check views · lower is better</caption><thead><tr><th>Preview</th><th>Cheek</th><th>Jaw</th><th>Landmarks</th></tr></thead><tbody></tbody></table>
+  <p id="changes"></p>
+  <details><summary>About these numbers</summary>Cheek and jaw compare projected width to the estimated face outline. Landmark error measures distances to other facial points as a percentage of the face box diagonal. These are 2D estimates. A larger error on one view can rule out a change even if the average improves.</details>
+  <div class="compareControls"><button id="discardFit">Discard</button><button class="primary" id="acceptFit">Accept</button></div>
+</dialog>
+<dialog id="guide">
+<div id="autoIntro" hidden>
+  <div class="eyebrow">Auto Refine &nbsp; / &nbsp; Local only</div>
+  <h1>Check your fit</h1>
+  <p>Use the same camera and face. Keep both cheeks visible, relax your mouth and follow seven short poses.</p>
+  <ol><li>Five views check the virtual lens first, then your shared face shape.</li><li>Two extra angles test each option. If the results conflict, keep your fit.</li></ol>
+  <p>Two check images stay in memory for the preview. Closing it clears them. Only you can apply or save changes.</p>
+  <button class="primary" id="autoBegin">Allow camera &amp; start</button>
+</div>
+<div id="intro">
+  <div class="eyebrow">Google GNM v4 &nbsp; / &nbsp; On device</div>
+  <h1>Precision calibration</h1>
+  <p>Compare one frontal fit with a shared identity fitted to five views. Allow about a minute in even light.</p>
+  <ol>
+    <li><strong>Five relaxed views</strong><br>Face forward, turn each way and tilt up and down.</li>
+    <li><strong>Two extra angles</strong><br>These test both fits and stay outside the optimizer.</li>
+    <li><strong>Five optional expressions</strong><br>Personalize Fast motion without reshaping the head.</li>
+  </ol>
+  <p>Use only your own face. Video frames go to the local service in memory. Nothing is uploaded or saved automatically. You can cancel at any time.</p>
+  <button class="primary" id="begin">Allow camera &amp; start</button>
+  <button id="demo">Try synthetic demo</button>
+  <button id="restore" hidden>Review saved profile</button>
+  <button id="remove" hidden>Delete saved profile</button>
+</div>
+<div id="capture" hidden>
+  <div class="eyebrow" id="step"></div>
+  <progress aria-label="Steps complete" max="12" value="0"></progress>
+  <h1 id="instruction"></h1>
+  <div class="feed"><video id="feed" muted playsinline></video><div id="oval"></div></div>
+  <p role="status" id="feedback"></p>
+  <div id="meters" hidden>
+    <div class="legend"><span><b></b> You</span><span><em></em> Target</span></div>
+    <div id="turn" class="axis"><span>Left</span><div><em></em><b></b></div><span>Right</span></div>
+    <div id="tilt" class="axis"><span>Up</span><div><em></em><b></b></div><span>Down</span></div>
+    <div id="strength" class="axis"><span>Rest</span><div><em></em><b></b></div><span>Peak</span></div>
+    <div id="stability"><span>Steady hold</span><div id="hold" role="progressbar" aria-label="Steady hold" aria-valuenow="0"><b></b></div><span id="holdPercent">0%</span></div>
+  </div>
+  <button id="skip" hidden>Skip this expression</button>
+  <button id="retry" hidden>Retry calibration</button>
+</div>
+<button id="cancel">Cancel</button>
+</dialog>
+<script type="module" src="/next/app.js"></script>
+<dialog id="pilotDialog" style="margin:auto;border:0;padding:0;max-width:100vw;max-height:100dvh;width:100vw;height:100dvh;border-radius:0"><div id="sampleRoot"></div></dialog>
+<script type="module" src="/next/openPilot.js"></script></body></html>

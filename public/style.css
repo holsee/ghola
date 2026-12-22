@@ -1,0 +1,74 @@
+﻿*{box-sizing:border-box}
+:root{font:14px "Segoe UI",sans-serif;color:#122542;--blue:#175eef;--muted:#657691;--line:#dce4ef}
+body,h1,h2{margin:0}
+body{height:100dvh;display:flex;flex-direction:column}
+header,.section,.brand,.private,button,.status,.tools,.dock{display:flex;align-items:center}
+header{flex:none;height:68px;padding:0 30px;border-bottom:1px solid var(--line);gap:22px}
+.brand{font-size:25px;font-weight:700;letter-spacing:-1px;gap:10px}
+.brand svg{width:34px;color:var(--blue)}
+.subtitle{border-left:1px solid var(--line);padding-left:22px;color:var(--muted);font-weight:500}
+.private{margin-left:auto;color:#386051;background:#edf9f4;border:1px solid #d8efe4;border-radius:22px;padding:7px 12px;font-size:12px;gap:6px;font-weight:600}
+.private svg{width:15px;height:15px}
+main{display:flex;flex:auto;min-height:0}
+aside{width:clamp(280px,24vw,348px);padding:26px 26px 20px;border-right:1px solid var(--line);overflow:auto;scrollbar-width:thin}
+.section{justify-content:space-between}
+h1{font-size:20px;letter-spacing:-.6px}
+h2{font-size:15px}
+.pill,output{color:var(--blue);font-size:12px;font-weight:600}
+.pill{padding:5px 10px;background:#edf4ff;border-radius:8px}
+.preview{position:relative;margin:18px 0 12px;height:clamp(154px,26vh,296px);overflow:hidden;border-radius:16px;background:#e8eff7}
+.preview img,video{width:100%;height:100%;object-fit:cover}
+video{transform:scaleX(-1)}
+#live{position:absolute;left:12px;top:12px;background:#183249bc;color:white;border-radius:6px;padding:5px;font-size:11px}
+.corners{position:absolute;inset:11% 21%;--corner:linear-gradient(white,white);background:var(--corner) top left,var(--corner) top right,var(--corner) bottom left,var(--corner) bottom right,var(--corner) top left,var(--corner) top right,var(--corner) bottom left,var(--corner) bottom right;background-size:14px 2px,14px 2px,14px 2px,14px 2px,2px 14px,2px 14px,2px 14px,2px 14px;background-repeat:no-repeat;opacity:.85}
+#samples{display:flex;gap:10px;margin-bottom:20px}
+#samples button{margin:0;padding:0;overflow:hidden;border:none;aspect-ratio:1;height:auto}
+#samples img{width:100%;height:100%;object-fit:cover}
+#samples button[aria-pressed=true]{outline:2px solid var(--blue);outline-offset:2px}
+button{font:600 14px "Segoe UI",sans-serif;color:inherit;cursor:pointer;gap:9px;justify-content:center;background:white;border:1px solid #d4dfed;border-radius:11px;height:43px;padding:0 16px;transition:.15s}
+button:hover{background:#f2f7ff;border-color:#99b8f4}
+button.primary{color:white;background:var(--blue);border-color:var(--blue);box-shadow:0 3px 8px #165eee25}
+button.primary:hover{background:#074edc}
+button:disabled{opacity:.55;cursor:wait}
+aside button{width:100%;margin-top:10px}
+i{display:inline-flex}
+svg{width:18px}
+#hint,#detail,.stats{color:var(--muted);font-size:13px;line-height:1.5}
+#hint,#detail{margin-top:12px}
+#detail{font-size:12px}
+.divider{border-top:1px solid var(--line);margin:22px 0}
+#stage{flex:1;position:relative;overflow:hidden;background:radial-gradient(#6999c323 1px,transparent 1px) center/24px 24px,radial-gradient(ellipse at 50% 40%,#fff 0%,#f1f7fe 60%,#e3effc)}
+#viewer{position:absolute;inset:0;touch-action:none;cursor:grab}
+#viewer:active{cursor:grabbing}
+.meta,.tools,.dock,#message{position:absolute;z-index:1}
+.meta{top:30px;left:32px}
+.status{gap:9px;font-weight:600;font-size:16px;letter-spacing:-.35px}
+.status b{width:9px;height:9px;border-radius:50%;background:#13b783;box-shadow:0 0 0 4px #19b5811a}
+.stats{margin-top:6px;font-size:12px}
+.tools{right:26px;top:26px;gap:10px}
+.tools button,.dock{box-shadow:0 4px 15px #335c8a0d;border-color:#d5e2f2}
+.tools button{height:40px;font-size:13px}
+#reset{width:40px;padding:0}
+#wire[aria-pressed=true],#play[aria-pressed=true]{background:#e5efff;color:#145be3;border-color:#accafa}
+.dock{bottom:28px;left:50%;transform:translateX(-50%);gap:12px;background:#ffffffed;border:1px solid var(--line);padding:8px 12px 8px 20px;border-radius:17px;box-shadow:0 8px 26px #30598913}
+.dock>i svg{width:22px;color:#496180}
+.dock button{padding:0;width:32px;height:34px;border:none;background:transparent}
+.dock button:hover{background:#ecf4ff}
+.dock span{height:24px;width:1px;background:var(--line)}
+.dock output{min-width:38px;text-align:center;font-variant-numeric:tabular-nums}
+input[type=range]{appearance:none;height:5px;background:#dbe6f5;border-radius:8px;cursor:pointer;margin:0;width:clamp(100px,17vw,260px)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:15px;height:15px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px #1860f021}
+#amount{width:100%;margin:20px 0 14px;background:var(--blue)}
+#message{bottom:100px;left:50%;transform:translateX(-50%);background:#162f4c;color:white;padding:12px 18px;border-radius:10px;min-width:220px}
+[hidden]{display:none!important}
+@media(max-height:820px){header{height:56px}aside{padding:16px 22px}.preview{height:23vh;margin:12px 0}#samples{margin-bottom:14px}aside button{height:38px;margin-top:8px}.divider{margin:14px 0}#hint,#detail{font-size:12px;margin-top:8px}#amount{margin:16px 0 10px}.dock{bottom:16px}}
+@media(max-width:900px){.meta{top:18px;left:18px}.tools{top:14px;right:14px}.stats{font-size:11px}.tools button{padding:0 10px}.dock{gap:6px}.subtitle{display:none}}
+@media(max-width:740px){body{height:auto}header{height:54px;padding:0 14px}.brand{font-size:21px}.brand svg{width:28px}main{flex-direction:column-reverse}aside{width:100%;border-top:1px solid var(--line)}#stage{height:62dvh;min-height:380px}.preview{height:240px}.preview img{object-fit:contain}.stats{display:none}.status{font-size:13px}.dock{bottom:10px;padding:4px 9px 4px 14px}.tools button{height:33px}.meta{top:22px}.tools{gap:6px}#angle{width:26vw}#samples button{max-height:75px}}
+#quality{width:100%;border:1px solid var(--line);border-radius:9px;padding:9px;color:#183249;background:white;font:600 13px "Segoe UI",sans-serif}
+@media(max-height:720px) and (min-width:741px){aside{padding:12px 22px}.preview{height:21vh}#samples button{max-height:47px}.divider{margin:10px 0}#detail{font-size:11px}#hint{font-size:11px}}
+.preview img.backdrop{position:absolute;inset:0;filter:blur(12px);transform:scale(1.25);opacity:.8}
+#source,video{position:relative;object-fit:contain}
+.preview:has(video:not([hidden])) .backdrop{display:none}
+.corners{inset:9% 18%}
+@media(min-width:741px){.preview{height:clamp(175px,28vh,300px)}}
+@media(min-width:741px) and (max-height:820px){.preview{height:25vh}}

@@ -1,0 +1,17 @@
+.venv/
+.fitdeps/
+__pycache__/
+*.pyc
+*.log
+*.part
+*.lock
+/head.npz
+/model.tflite
+/glr.tflite
+/glr.json
+/face.task
+/public/*.bin
+/public/topology.json
+/next/contact.json
+*.png
+.env*
