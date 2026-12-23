@@ -1,0 +1,33 @@
+[package]
+name = "ghola"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+native = []
+
+[[bin]]
+name = "inference"
+path = "src/bin/inference.rs"
+required-features = ["native"]
+
+[[bin]]
+name = "studio"
+path = "src/service/main.rs"
+required-features = ["native"]
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tiny_http = "0.12"
+tungstenite = { version = "0.28", default-features = false, features = ["handshake"] }
+serde_json = "1"
+nalgebra = {version="0.34",default-features=false, features=["std"]}
+base64 = "0.22"
+bytemuck = "1"
+
+[lints.clippy]
+# Suggests replacing chunks_exact(N) in loops that already read clearly.
+chunks_exact_to_as_chunks = "allow"

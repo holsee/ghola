@@ -15,3 +15,10 @@ __pycache__/
 /next/contact.json
 *.png
 .env*
+
+/node_modules/
+/target/
+/public/generated/
+!Cargo.lock
+*.profraw
+/.ghola-tools/

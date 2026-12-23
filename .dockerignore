@@ -1,0 +1,24 @@
+# Only these files reach the build, so local models, logs and settings stay out.
+*
+!.cargo
+!Cargo.*
+!src
+!web
+!tests/*.ts
+!next
+!public
+!*.ts
+!package*.json
+!ts*.json
+!tools.json
+!results.json
+!pilot-neutral.jpg
+!*.npz
+!*LICENSE*
+!NOTICES.md
+!docker
+head.npz
+next/contact.json
+public/*.bin
+public/generated
+public/topology.json

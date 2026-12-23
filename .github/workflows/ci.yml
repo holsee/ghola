@@ -1,0 +1,129 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  CARGO_TERM_COLOR: always
+  RUST: 1.100.1
+  # Hosted runners have no suitable graphics card. GMR runs on the processor, and
+  # tests/gmr.ts says that it skips its graphics card and speed checks.
+  GHOLA_GMR: cpu
+
+jobs:
+  linux:
+    name: Format, lint and Rust tests (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - name: Install Rust and the libraries MediaPipe links to
+        run: |
+          rustup toolchain install $RUST --profile minimal -c clippy,rustfmt -t wasm32-unknown-unknown
+          rustup default $RUST
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libegl1 libgles2
+      - run: npm ci
+      - run: cargo fmt --check
+      - run: npm run lint
+      - run: node --experimental-strip-types bootstrap.ts libraries
+      - name: Clippy, native
+        run: cargo clippy --locked --release --features native --all-targets -- -D warnings
+      - name: Clippy, WebAssembly
+        run: cargo clippy --locked --release --lib --target wasm32-unknown-unknown -- -D warnings
+      - run: cargo test --locked --release --features native
+      - name: WebAssembly build and strict TypeScript
+        run: npm run compile
+
+  windows:
+    name: Build, browser tests and coverage gate (Windows)
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with: { python-version: '3.12' }
+      # The key covers every address and checksum. Setup verifies the files again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            model.tflite
+            head.npz
+            face.task
+            glr.tflite
+            glr.json
+          key: models-${{ hashFiles('bootstrap.ts') }}
+          enableCrossOsArchive: true
+      - name: Install Rust
+        run: |
+          rustup toolchain install $env:RUST --profile minimal -c clippy,llvm-tools
+          rustup default $env:RUST
+      - name: Setup, as in the README
+        shell: cmd
+        run: Setup.cmd
+      - name: Clippy, native
+        run: cargo clippy --locked --release --features native --all-targets -- -D warnings
+      - run: python -m pip install -r tests/requirements.txt
+      - name: Rust, browser, playback and GMR tests, then CRAP below 12
+        run: python -m tests.run
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # Shares the models that the Windows job stores.
+    needs: windows
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 22 }
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            model.tflite
+            head.npz
+            face.task
+            glr.tflite
+            glr.json
+          key: models-${{ hashFiles('bootstrap.ts') }}
+          enableCrossOsArchive: true
+      - run: docker build --target dev .
+      - run: docker compose build
+      - name: Put cached models in the data volume
+        run: |
+          docker compose create
+          for f in model.tflite head.npz face.task glr.tflite glr.json; do
+            if [ -f $f ]; then docker compose cp $f studio:/data/; fi
+          done
+          docker compose run --rm --no-deps --user root --cap-add CHOWN --entrypoint chown studio -R node /data
+      - name: Start and wait for GMR
+        run: |
+          docker compose up -d
+          for i in $(seq 180); do
+            docker compose logs studio | grep -q '^studio.*Ghola http' && break
+            [ -n "$(docker compose ps -q --status running studio)" ] || break
+            sleep 5
+          done
+          curl -fsS --retry 5 --retry-connrefused -o /dev/null http://127.0.0.1:18658/
+      - name: Refuse other addresses
+        run: test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18658/)" = 403
+      - name: Live GMR requests
+        run: node --experimental-strip-types tests/gmr.ts
+      - name: Fit a face
+        run: >
+          curl -fsS -o /dev/null -H 'Origin: http://127.0.0.1:18658'
+          --data-binary @fixtures/0.jpg http://127.0.0.1:18658/fit
+      - if: always()
+        run: docker compose logs --tail 200
