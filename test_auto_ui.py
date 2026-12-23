@@ -36,6 +36,8 @@ with sync_playwright() as pw:
     original=sample['pair'][1][4]
     sample['pair'][1][4]=original-2
     p.route('**/demo/3',lambda route:route.fulfill(json=sample))
+    from tests.instrument import instrument, collect
+    instrument(p)
     p.goto(base)
     p.evaluate("mode=0")
     p.click('#samples button:nth-child(3)')
@@ -48,6 +50,14 @@ with sync_playwright() as pw:
         p.click('#camera')
         p.click('#overlay')
         expect(p.locator('#freeze')).to_be_enabled()
+        if cancel:
+            p.click('#freeze')
+            expect(p.locator('#freeze')).to_have_text('Resume')
+            p.evaluate("mode='blank'")
+            p.click('#freeze')
+            expect(p.locator('#status')).to_contain_text('Looking for one face')
+            p.evaluate("mode=0")
+            expect(p.locator('#freeze')).to_be_enabled()
         p.screenshot(path='auto-entry.png')
         p.click('#auto')
         assert not p.evaluate('mock.active')
@@ -90,6 +100,7 @@ with sync_playwright() as pw:
     assert set(saved)<=set(['mesh','lens','ranges','baseline'])
     p.click('#undoFit')
     assert p.inner_text('#mode')=='Precision'
+    collect(p,'test_auto_ui_first')
     p.reload()
     p.evaluate('mode=0')
     p.click('#loadFit')
@@ -109,5 +120,6 @@ with sync_playwright() as pw:
     start(decline=True)
     assert p.evaluate('localStorage.length')==0
     assert not errors,errors
+    collect(p,'test_auto_ui')
     browser.close()
     print('PASS')

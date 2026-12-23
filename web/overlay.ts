@@ -114,16 +114,6 @@ export function alignment(
       await new Promise<void>((resolve) => setTimeout(resolve, 35))
     }
   }
-  function showLost(frame: HTMLCanvasElement, start: number) {
-    clearTimeout(expiry)
-    erase()
-    if (frame.width && frame.height && performance.now() - start < 1800) {
-      photo.width = frame.width
-      photo.height = frame.height
-      photo.getContext('2d')!.drawImage(frame, 0, 0)
-    }
-    label('Looking for one face?')
-  }
   async function decode(response: Response, baseline?: number) {
     if (!response.ok) throw Error('Face unavailable')
     const packet: Packet = new Float32Array(await response.arrayBuffer())

@@ -27,19 +27,28 @@ async function probe() {
     await page.goto('http://127.0.0.1:18763/')
     await page.evaluate(async () => {
       const base = '/node_modules/@litertjs/core/'
-      const lib = await import(base + 'dist/probe.js')
+      const lib:typeof import("@litertjs/core") = await import(base + 'dist/probe.js')
       await lib.loadLiteRt(base + 'wasm/')
-      for (const file of ['glr', 'model']) {
+      for (const [file, size] of [
+        ['glr', 448],
+        ['model', 252],
+      ] as const) {
         const model = await lib.loadAndCompile('/' + file + '.tflite', { accelerator: 'wasm' })
-        console.log(JSON.stringify(model.getInputDetails()), JSON.stringify(model.getOutputDetails()))
-        if (file === 'model') {
-          const input = new lib.Tensor(new Uint8Array(252 * 252 * 3), [1, 252, 252, 3])
+        const input = new lib.Tensor(new Uint8Array(size * size * 3), [1, size, size, 3])
+        try {
+          console.log(JSON.stringify(model.getInputDetails()), JSON.stringify(model.getOutputDetails()))
           const out = await model.run(input)
-          console.log(out[0].toTypedArray().slice(0, 3).join(','))
-          out.delete()
+          try {
+            console.log(out[0].toTypedArray().slice(0, 3).join(','))
+          } finally {
+            out.forEach((tensor) => {
+              tensor.delete()
+            })
+          }
+        } finally {
           input.delete()
+          model.delete()
         }
-        model.delete()
       }
     })
   } finally {

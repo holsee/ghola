@@ -30,6 +30,8 @@ with sync_playwright() as pw:
       return mock
     }
     """)
+    from tests.instrument import instrument, collect
+    instrument(p)
     p.goto(base)
     p.click('#precision')
     assert p.evaluate('calls')==0
@@ -40,6 +42,7 @@ with sync_playwright() as pw:
     for id in ['onlyA','onlyB','both','save','keep','reopen','revert']:
         p.click('#'+id)
     assert p.inner_text('#mode')=='Instant'
+    collect(p,'test_precision_first')
     p.reload()
     p.click('#precision')
     p.click('#restore')
@@ -118,5 +121,6 @@ with sync_playwright() as pw:
     p.click('#camera')
     assert not p.evaluate('mock.active')
     assert not errors
+    collect(p,'test_precision')
     browser.close()
     print('PASS')
