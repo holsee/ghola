@@ -56,7 +56,9 @@ export function makeRenderer() {
         light = X.slice()
       scene.updateMatrixWorld()
       camera.updateMatrixWorld()
-      m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(body.matrixWorld)
+      m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(
+        body.matrixWorld,
+      )
       for (let i = 0; i < n; i++) {
         v.fromBufferAttribute(position, i).applyMatrix4(m)
         X[i] = (v.x + 1) * W * 0.5

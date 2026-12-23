@@ -28,7 +28,10 @@ export async function projector() {
       polygonOffsetUnits: 1,
     }),
   )
-  const grid = new T.LineSegments(wire, new T.LineBasicMaterial({ color: 0x55f5ff, depthWrite: false }))
+  const grid = new T.LineSegments(
+    wire,
+    new T.LineBasicMaterial({ color: 0x55f5ff, depthWrite: false }),
+  )
   depth.frustumCulled = grid.frustumCulled = false
   depth.renderOrder = -1
   scene.add(depth, grid)
@@ -132,7 +135,11 @@ export function alignment(
     try {
       frame.getContext('2d')!.drawImage(video, 0, 0, w, h)
       const blob = await new Promise<Blob>((resolve, reject) =>
-        frame.toBlob((b) => (b ? resolve(b) : reject(Error('Encoding failed'))), 'image/jpeg', 0.94),
+        frame.toBlob(
+          (b) => (b ? resolve(b) : reject(Error('Encoding failed'))),
+          'image/jpeg',
+          0.94,
+        ),
       )
       if (token !== epoch) return
       controller = new AbortController()

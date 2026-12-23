@@ -20,7 +20,10 @@ export function stabilize() {
     const angle = MathUtils.radToDeg(previous.angleTo(measurement))
     const release = MathUtils.smoothstep(angle, 0.35, 1.2)
     previous.slerp(measurement, 1 - (1 - release) * Math.exp(-dt / 0.12))
-    rotation.setFromMatrix4(transform.makeRotationFromQuaternion(previous)).transpose().toArray(packet)
+    rotation
+      .setFromMatrix4(transform.makeRotationFromQuaternion(previous))
+      .transpose()
+      .toArray(packet)
   }
 }
 

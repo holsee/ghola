@@ -66,7 +66,12 @@ export async function createViewer(root: HTMLElement, pilot = false) {
   edge.setIndex(topo.edge)
   const grid = new T.LineSegments(
     edge,
-    new T.LineBasicMaterial({ color: 0x032a54, transparent: true, opacity: 0.56, depthWrite: false }),
+    new T.LineBasicMaterial({
+      color: 0x032a54,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    }),
   )
   const group = new T.Group()
   scene.add(group)
@@ -126,8 +131,13 @@ export async function createViewer(root: HTMLElement, pilot = false) {
     const w = root.clientWidth,
       h = root.clientHeight,
       aspect = w / h / (pair ? 2 : 1)
-    const margin = pilot ? h * 0.1 : innerWidth <= 740 ? 124 : Math.min(210, Math.max(164, h * 0.235))
-    const height = Math.max((0.34 * h) / Math.max(1, h - margin - (pair ? 75 : 0)), 0.29 / aspect) / zoom
+    const margin = pilot
+      ? h * 0.1
+      : innerWidth <= 740
+        ? 124
+        : Math.min(210, Math.max(164, h * 0.235))
+    const height =
+      Math.max((0.34 * h) / Math.max(1, h - margin - (pair ? 75 : 0)), 0.29 / aspect) / zoom
     const cy = zoom > 1 ? 0.055 * (1 - 1 / zoom) : 0
     // Portrait perspective, off-axis to frame the bust without tilting the face.
     camera.fov = T.MathUtils.radToDeg(2 * Math.atan(height / (2 * 0.55)))

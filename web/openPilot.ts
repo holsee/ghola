@@ -70,7 +70,8 @@ main('#pilot').onclick = async () => {
     }
   } catch (e) {
     console.error(e)
-    root.querySelector('p')!.textContent = 'The sample could not load. Exit and refresh to try again.'
+    root.querySelector('p')!.textContent =
+      'The sample could not load. Exit and refresh to try again.'
   }
 }
 dialog.onclose = () => film?.pause()

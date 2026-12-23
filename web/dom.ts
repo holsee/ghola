@@ -1,4 +1,8 @@
-export type Packet = Float32Array<ArrayBuffer> & { gap?: number; baseline?: number; opening?: number }
+export type Packet = Float32Array<ArrayBuffer> & {
+  gap?: number
+  baseline?: number
+  opening?: number
+}
 type Controls = {
   video: HTMLVideoElement
   progress: HTMLProgressElement
