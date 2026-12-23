@@ -1,56 +1,94 @@
-﻿# Rust and WebAssembly migration
+# Ghola Rust and WebAssembly migration
 
-Branch `holsee/ghola-rust-wasm` started at fetched `origin/main` commit `c9e2af7`. The implementation is hybrid. Python is still required to start the studio.
+Work is on `holsee/ghola-rust-wasm`, from fetched origin/main `c9e2af7` via the hybrid milestone `acbe013`.
 
-## Execution paths
+## What runs where
 
-- The viewer loads compiled strict TypeScript from `public/generated`. The shared Rust library uses 253 identity coefficients, 383 expression coefficients, four joints and 17,821 vertices. The browser reconstructs all four samples, motion clips and neutral comparison profiles using the original GNM basis. The basis alone is about 136 MB. WASM SIMD and sufficient memory for the basis and a temporary download are required.
-- Live Fast animation uses the local MediaPipe Face Landmarker in Edge. TypeScript calculates aperture and applies profile calibration. Rust fits a regularized expression mapping from four synthetic clips and computes eye rotation and the full expression displacement in WASM. The Fast viewer does this after a fit without sending each frame to the service. This detector runs on the UI thread.
-- The pilot uses 241 precomputed motion packets synchronized to video time. The player filters the head rotation in chronological order once so seeking does not depend on playback history. Fast filters by video time and resets after tracking loss, a driver change or a time discontinuity. The 120 ms resting time constant releases between 0.35 and 1.2 degrees. Registration and GMR keep their original pose.
-- Native Rust runs the pinned GMR and GLR signatures through the LiteRT 2.5.0 C API with XNNPACK. A local process per model reads fixed-size RGB crops from stdin. The Windows library comes from the pinned Python wheel. The explicit XNNPACK delegate matters here. Using the C interpreter without that delegate took around 13 seconds per portrait. The service uses the shared Rust DLL for fit packets, GMR motion and Fast tracking including overlay motion. The model arena stays on one executor thread.
-- The existing Python loopback service, image decoding and detection for fitting, guidance, OpenCV registration, camera refinement, JAX Precision solver, Auto Refine and offline topology/contact generation remain. The original NumPy and interpreter paths are available for comparison with `GHOLA_REFERENCE=1`. The ordinary viewer uses WASM even when this environment variable is set. The saved-profile keys and binary layouts are unchanged. Some Playwright test fixtures still contain inline browser scripts in Python.
-- The browser LiteRT compatibility probe runs GLR with a synthetic zero crop. GMR loads with input shape 1 × 252 × 252 × 3 and the expected output signatures. On this Edge installation, invoking the 1.87 GB model failed at XNNPACK delegate node 1963 during tensor allocation. Production GMR uses the native runtime. The probe is diagnostic and can fail independently of the quality gate.
+- The Windows x64 loopback server is Rust. It hosts the static UI, handles video byte ranges, accepts JPEG and binary packets, and owns per-connection capture state over WebSocket. Eight request threads submit bounded jobs to one inference thread so the model handles stay on their owner thread. Capture frames are not written to disk.
+- MediaPipe's native C library handles detection for fitting and guidance. Rust runs the actual GMR and GLR LiteRT signatures with CPU XNNPACK, including identity, expression, rotations, landmarks and variances. GMR uses 252×252 crops and GLR uses 448×448. The browser compatibility probe ran GLR. GMR failed to allocate tensors at XNNPACK node 1963 in Edge. The application uses native inference for both models and does not depend on that browser allocation.
+- Rust performs perspective registration, camera fitting, guided capture, expression calibration and Auto Refine. The shared-shape solver uses five training views, regularized least squares with local pose and expression parameters, and two independent check views. It refines 100 identity modes with 54 expression offsets per view. This replaces the former JAX optimizer. It can produce different shapes, camera parameters and fit recommendations. Auto Refine tests the starting fit, camera-only and camera-plus-shape candidates on held-out angles before offering acceptance.
+- Browser Fast uses MediaPipe Tasks Vision and a Rust WASM kernel. A reusable canvas takes live pixels directly. Only the GMR, fitting and registration paths send those images to localhost. Rust learns the 52-to-383 mapping from the synthetic clips and composes it with the GNM expression basis during preparation. Both Fast paths read 52 mesh rows per frame. This adds an approximately 11.1 MB generated basis. The full basis is still used for native GMR, sample playback and saved profiles.
+- The 241-frame player reads precomputed packets synchronized to the film. A time-based head-only quaternion filter resets after discontinuities and runs chronologically for reproducible seeks. Eye and expression values remain untouched. Geometry, WebGL and the software fallback, lip contact, controls, local storage and browser tests use strict TypeScript. The sole tracked JavaScript is vendor Three.js. Generated JS and model artifacts remain ignored.
+- Offline preparation uses FFmpeg for synthetic H.264 decode, BT.709 conversion, exact 2:1 area averaging and TurboJPEG quality 94. Rust builds topology, ambient visibility, lip anchors, the fitted portrait and motion cache. Bootstrap uses verified archives including two wheel containers for native DLLs. It never executes a Python package. See [notices](NOTICES.md).
 
-## Reproduce on Windows x64
+## Reproduction on Windows x64
 
-Follow [setup](README.md#install-on-windows-x64). Stop the studio before rebuilding native binaries. This checkout was tested with Node 22.16, Python 3.12, Rust 1.100.1, the `x86_64-pc-windows-gnullvm` target and LLVM-MinGW on PATH. Set `CARGO_BUILD_TARGET` to that triple if cross-compiling from the Windows GNU toolchain. A standard native Rust installation can use the host target. The test harness uses loopback ports 19659 and 18763.
+Tested with Node 22.16, npm, Rust 1.100.1, rustup, Edge, Windows curl and tar, and the x86_64-pc-windows-gnullvm toolchain with LLVM-MinGW on PATH. Set `CARGO_BUILD_TARGET` to the host triple if using explicitly targeted native builds. WASM builds always set their own target. Stop the local studio before rebuilding or running the developer gate so Windows can replace DLLs.
 
 ```powershell
-rustup target add wasm32-unknown-unknown
-rustup component add llvm-tools-preview
 .\Setup.cmd
-.\.venv\Scripts\python.exe -m pip install playwright==1.66.1 tree-sitter==0.27.0 tree-sitter-rust==0.24.2 tree-sitter-typescript==0.23.2
-cargo test
-npm run build
-npm run gate
-.\.venv\Scripts\python.exe -B -m tests.run test_guidance test_fit test_pilot tests.jitter tests.live tests.signatures
+.\Start.cmd
+# In another shell with the same GHOLA_PORT, default 18658
+npm test
+cargo test --release --locked --features native
 ```
 
-The gate runs the instrumented Edge fixtures, Precision and Auto Refine tests, packet replay, the model probe, Rust unit tests and native signature execution. Use `npm run probe` separately to see just the model compatibility result. Only synthetic images, video or blank inputs are used. No personal capture or external publication was performed.
+A fresh Git archive of `e5aa63c` had no generated files, Python environment, installed node modules or Cargo target directory. With Python absent from PATH (`where.exe python` failed), the two command files and npm tests passed. `GHOLA_MODEL_CACHE` pointed at the original checkout for digest-checked models and archives. Cargo and npm used their normal caches and network configuration. A completely cold network download was not tested. npm reported four moderate advisories. No forced dependency upgrades were applied.
 
-## Metrics and limitations
+## Synthetic verification
 
-`target/crap.csv` records file, start position, name, complexity, coverage point count, coverage fraction and CRAP. The gate rejects a function with zero measurement points or a raw score of at least 12. The formula is `C² × (1 − coverage)³ + C`. Complexity starts at one. Tree-sitter counts branches, loops, conditional expressions, short-circuit operators, optional chains, catches, Rust match arms and error propagation in each function separately. Nested functions have their own rows. This is a source-level convention. Macro expansions and generated glue are outside its scope.
+Only repository synthetic inputs were used. No personal camera access. The tests use headless Edge and canvas feeds with rejection, blank frames, pose correction and interrupted holds. They cover photo upload, camera fit, Fast/GMR switching, disconnects, Precision review, restore/delete, freeze/resume, both Auto Refine decisions, lens reuse, undo, mobile layout, drag/zoom, seek, wireframe and restart. Both WebGL and disabled-WebGL playback passed screenshot change checks. Eight native tests passed.
 
-Rust coverage comes from native LLVM line execution including both signature processes. Browser application coverage comes from Istanbul statement counts over three Edge exercises, including snapshots before reload. Empty methods use function entry counts. TypeScript utilities and test drivers use Node V8 ranges mapped to source lines with native type stripping, with invocation counts for inline functions. Playwright callbacks serialized into Edge from test drivers can show zero Node hits. Native data does not measure WASM execution, and line/statement coverage does not establish branch coverage. Timing and parity tests exercise the actual WASM binary independently. Python, vendor code and generated output are outside this gate.
+- Four real GMR portrait fits had maximum neutral vertex coordinate error 0.0165 mm against the stored samples. Maximum rotation entry difference was 0.0002982. The previous uniform 0.0001 threshold failed for rotations. The new regression checks use 0.0004 on rotation entries and a tighter 0.00002 on mesh, joints and displacement components. JPEG decode matched the original. Bilinear crop rounding differed by one intensity level for 602 channels on the inspected crop.
+- On the guided fixture sequence, held-out error went from 0.898% for Instant to 0.728% for Precision. Both held-out views improved and all five expression ranges were captured. Auto Refine accepted a shape improvement for a deliberately perturbed synthetic profile and declined the unperturbed control. These checks establish behavior on fixtures only.
+- The browser and Rust sample, motion and neutral profile packets compared exactly. Mesh triangle indices, cornea, edge list, colors, weights and lip contact data matched the legacy preparation. Six of 17,821 ambient visibility entries differed by 0.001. The newly fitted pilot neutral packet differs from the old one by up to 0.000137 across mixed channels.
+- Across the 241 recomputed motion packets the largest absolute component difference from the Python reference was 5.96e-8. The clean and instrumented preparations produced identical motion file hashes. Median head step fell from 0.154° to 0.046° in the first 40 intervals. During the turn (intervals 44–79) the median changed from 0.8949° to 0.8952°.
 
-## Synthetic measurements
+## Fast profile
 
-The 241-frame live comparison decodes identical 640 × 360 quality-94 JPEGs for both paths. The Python timing covers local processing without HTTP. The Edge timing starts with a JPEG Blob and ends with the motion packet, before the head filter, rendering and transfer back to the test. The isolated replay measures the packet operation on already inferred coefficients, excluding detector and model initialization.
+The hybrid run measured 32.6/41.6 ms browser and 20.12/52.80 ms Python (p50/p95). The final comparison uses all 241 identical synthetic 640×360 quality-94 JPEGs. The matching boundary starts with compressed bytes and ends with the output motion packet. Upload, response transport, presentation, rendering and the live loop's scheduling delay are excluded from those compute rows. Wall-clock medians and p95 are milliseconds per frame, including the first frame. Stage percentiles are independent and do not sum to the total.
 
-- The first live run measured Python Fast at 21.24 ms median and 30.11 ms p95, and Edge Fast at 33.0 ms median and 41.6 ms p95. First-frame times were 99.6 and 522.2 ms respectively. The browser path was slower on this host. The largest per-frame expression RMS difference was 0.00186 mm. The maximum aperture difference was 0.0000133.
-- With precomputed coefficients, NumPy took 7.92 ms median and 9.35 ms p95. WASM took 3.63 and 4.20 ms. All 241 motion packets matched exactly in this run.
-- The sample, motion and neutral profile comparison against the original service had a maximum absolute difference of 5.07e-7. On pilot frames 0–40, median and p95 consecutive head angle fell from 0.154° and 0.340° to 0.045° and 0.093°. During frames 44–80, median movement changed from 0.893° to 0.881°. All non-root channels were unchanged. This does not establish physical camera latency or device-specific performance.
+| Workload | p50 | p95 |
+| --- | ---: | ---: |
+| Original Python process, JPEG to packet | 24.96 | 67.30 |
+| Native Rust, JPEG to packet in the service thread | 16.72 | 43.30 |
+| Native Rust including loopback fetch and reading response | 23.20 | 63.80 |
+| Browser, JPEG to packet | 26.50 | 62.40 |
+| Browser JPEG decode and initialization | 1.00 | 4.10 |
+| Browser landmark detection on the decoded bitmap | 23.50 | 57.50 |
+| Browser mapping, WASM expansion and packet copy | 1.10 | 2.80 |
+| Browser direct canvas from already decoded pixels | 26.30 | 73.10 |
+| NumPy full 383-mode expansion on precomputed inputs | 7.38 | 8.97 |
+| WASM full 383-mode expansion on precomputed inputs | 3.84 | 4.67 |
 
-## Gate result
+An independently staged Python pass took 23.78/28.50 ms total, with 1.12/1.44 ms JPEG decoding, 14.93/18.62 ms detection and 7.44/9.02 ms after detection. Timing tails varied between runs. The staged browser run before composition spent 8.7 ms median after detection under concurrent load. The final 1.1 ms stage and reduced memory reads address that cost. Browser detection still dominates. The browser remains slower at the median than native and the original Python process on these JPEGs. Live Fast keeps frames in the browser and skips JPEG encoding. The direct-canvas benchmark draws a decoded JPEG onto a canvas and cannot measure real camera latency. The first browser JPEG took 268.4 ms, with the studio already loaded. The earlier optimized run measured 27.5/34.0 ms browser and 16.84/21.24 ms native. Benchmark results on this workstation are not guarantees for other devices.
 
-| Language | Functions | Median | At most 4 | Maximum | At least 12 |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Rust | 36 | 1 | 33 | 9 | 0 |
-| TypeScript | 238 | 2 | 185 | 11.287 | 0 |
+The full 383-mode WASM replay matched the NumPy reference exactly. For live inference, maximum per-frame expression RMS errors against Python were 0.001855 mm for browser Fast and 0.000000625 mm for native Fast. Maximum browser head and eye rotation component errors were 0.0000694 and 0.000545. Maximum aperture error was 0.0000133. The player is a precomputed demonstration and contributes no live inference timing.
 
-All functions had measurement points. Twenty-nine TypeScript functions recorded zero hits, including 16 in the browser application. Zero coverage is included in the formula. The highest TypeScript score was the comparison review function. The Rust maximum was the regularized linear solver. [Per-function results](CRAP.csv) are a snapshot of this test run.
+## Developer checks
 
-Setup completed against a populated model cache and the pinned GNM checkout. npm reported four moderate dependency advisories during installation. No automatic major-version dependency changes were applied. Native compilation, strict TypeScript checks for browser and tooling, the WASM build, four Rust tests, the synthetic guidance and service tests, Precision, Auto Refine and both WebGL and software pilot playback passed. The final four portrait fits took 2.15, 1.06, 1.32 and 1.26 seconds on this machine. A clean machine installation and a real webcam were not tested.
+Only developer coverage tooling and the optional historical baseline comparison require Python. From the repository root after setup, use the same native toolchain and target as the build. Close Start.cmd before the gate. The gate starts its own loopback instance and re-runs preparation.
 
-The final 241-frame rerun measured Python Fast at 20.12/52.80 ms median/p95 and browser Fast at 32.6/41.6 ms. The isolated replay was 7.27/8.54 ms in NumPy and 3.53/4.01 ms in WASM, with zero packet error. The native signature regression used one synthetic portrait crop. GLR pixel positions and variances and GMR identity, expression and rotation tensors matched the pinned interpreter exactly. The second GMR invocation took 1.24 seconds in Rust versus 1.19 seconds in the reference. Two calls per backend are only a smoke measurement. The final sample/profile comparison against the hybrid service had maximum absolute error 4.18e-7.
+```powershell
+rustup component add llvm-tools-preview
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install tree-sitter==0.27.0 tree-sitter-rust==0.24.2 tree-sitter-typescript==0.23.2
+npm run gate
+```
+
+For a baseline comparison install the reference dependencies and run Start.cmd in a separate shell. The Python command extracts the needed original modules from local Git history at `acbe013`, enables its NumPy path, writes JPEG inputs and reference packets under target, validates the prepared motion file and runs WASM replay. The Node command measures browser and native inference on those inputs. Run outside the instrumented gate.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m tests.benchmark
+node --experimental-strip-types tests/player.ts --profile
+```
+
+## Complexity and coverage
+
+The gate inventories first-party Rust and TypeScript functions, methods and closures including build scripts and tests. Tree-sitter starts at one and counts conditionals, loops, match arms, switch cases, catch, ternaries, short-circuit operators, optional chaining and Rust `?` within each function, excluding nested functions. CRAP is `CC² × (1 − coverage)³ + CC`. Scores use the unrounded fraction. Missing measurement points or any score at least 12 fail the gate. [CRAP.csv](CRAP.csv) is the checked-in snapshot of `target/crap.csv`.
+
+Rust uses LLVM native line execution and source regions for closures without distinct lines. Each object is exported with its own profiles before merging by source location. The unit build exercises the shared core, the CLI invokes both signatures, and the instrumented service runs preparation plus browser-driven requests. The WASM artifact is tested directly for parity and speed. Rust execution coverage is native, so platform-specific WASM edges are not separately counted.
+
+Browser application and fixture coverage comes from Istanbul statements and function-entry hits on the TypeScript source. Tool and test coverage uses Node V8 ranges with native type stripping. Nested calls on shared lines can need entry-count fallback. A callback serialized by Playwright can have zero Node hits despite executing in Edge. The gate retains those zeros. Coverage measures execution of statements or lines, not exhaustive branch or condition testing. The browser compatibility probe is diagnostic and its expected GMR allocation failure does not fail the gate.
+
+### Final automated gate
+
+The complete `npm run gate` run passed. Of 614 measured functions, 510 scored at most 4. None lacked a measurement point.
+
+| Language | Functions | Median | At most 4 | Maximum | At least 12 | Zero recorded hits |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Rust | 285 | 1 | 239 | 11.1411 | 0 | 1 |
+| TypeScript | 329 | 2 | 271 | 11.2868 | 0 | 44 |
+
+The largest scores are the WebSocket capture loop and the browser review function. Zero-hit production callbacks are the missing-pilot-frame error adapter, notification expiry, cancellation during pending camera acquisition and overlay expiry. The other 41 zero-hit TypeScript functions are in tools and tests. Their scores retain the zero coverage penalty. Remaining limits include a single Windows toolchain and Edge installation, the synthetic-only sample population, different optimizer numerics, and no real camera timing.
