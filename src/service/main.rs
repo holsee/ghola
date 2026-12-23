@@ -3,6 +3,9 @@ use ghola::{ID, N, REST};
 use model::*;
 use serde_json::{json, Value};
 mod detector;
+mod gmr;
+#[path = "../gpu.rs"]
+mod gpu;
 mod jpeg;
 #[path = "../lite.rs"]
 mod lite;

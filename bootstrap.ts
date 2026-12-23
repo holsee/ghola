@@ -60,7 +60,7 @@ const files = [
 function extract(file: string) {
   const contents = unzipSync(readFileSync(file), {
     filter: (entry) =>
-      /\/(libmediapipe.dll|dxcompiler.dll|libLiteRt.dll|LICENSE[^/]*|NOTICE[^/]*)$/i.test(
+      /\/(libmediapipe.dll|dxcompiler.dll|libLiteRt.dll|libLiteRtWebGpuAccelerator.dll|LICENSE[^/]*|NOTICE[^/]*)$/i.test(
         entry.name,
       ),
   })

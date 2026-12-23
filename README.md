@@ -45,6 +45,8 @@ Choose a sample or a clear front-facing photo. Drag the head to turn it and use 
 
 The server binds to loopback. Images and motion are processed locally. Saving a fit writes face data to this browser's local storage for this origin. Use the profile controls to review or delete it. Keep the service local and use only images you have permission to process.
 
+GMR fits and live GMR tracking use the graphics card through Direct3D 12. The studio loads the model in the background at startup and prints `gmr-gpu ready` when it is done. That needs about 5 GB of memory and 2 GB of graphics memory. If the card is missing, or its results do not match a stored reference, the studio prints the reason and uses the processor, which takes most of a second per frame. Set `$env:GHOLA_GMR = 'cpu'` before starting to choose the processor yourself. Fast tracking does not use this model.
+
 WebGL 2 gives the smoothest motion. Without it the viewer draws the same geometry in software. Slower systems may skip frames to follow the video clock.
 
 ### Compare fits

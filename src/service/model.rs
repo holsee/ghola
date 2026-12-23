@@ -132,16 +132,20 @@ pub struct Engine {
     pub model: Model,
     detector: Detector,
     guide: Detector,
-    gmr: Option<lite::Runner>,
+    gmr: gmr::Gmr,
     glr: Option<lite::Runner>,
 }
 impl Engine {
     pub fn new() -> Self {
+        let detector = Detector::new(1).unwrap();
+        let portrait = Frame::decode(&fs::read("public/image_01.jpg").unwrap()).unwrap();
+        let face = detector.detect(&portrait).unwrap();
+        let crop = portrait.resample(&face.crop(252), true);
         Self {
+            gmr: gmr::Gmr::start(crop, read("image1")),
             model: Model::load(),
-            detector: Detector::new(1).unwrap(),
+            detector,
             guide: Detector::new(2).unwrap(),
-            gmr: None,
             glr: None,
         }
     }
@@ -149,20 +153,10 @@ impl Engine {
         if guide { &self.guide } else { &self.detector }.detect(frame)
     }
     pub fn infer(&mut self, crop: &[u8]) -> Prediction {
-        let r = self
-            .gmr
-            .get_or_insert_with(|| lite::Runner::open(c"model.tflite", c"inference", 6));
-        r.run(c"color_image", crop);
-        let mut id = floats(&r.output(c"identity.coefficients", ID));
-        let rms = (id.iter().map(|v| v * v).sum::<f32>() / ID as f32).sqrt();
-        for v in &mut id {
-            *v *= 1.5 / rms.max(1.5)
-        }
-        Prediction {
-            id,
-            expr: floats(&r.output(c"expression.coefficients", EX)),
-            rot: floats(&r.output(c"rotations.rotmats", 36)),
-        }
+        let mut id = self.gmr.infer(crop.to_vec());
+        let rot = id.split_off(ID + EX);
+        let expr = id.split_off(ID);
+        Prediction { id, expr, rot }
     }
     pub fn observe(&mut self, frame: &Frame, face: &Face) -> Observation {
         let r = self

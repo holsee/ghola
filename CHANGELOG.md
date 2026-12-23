@@ -12,6 +12,7 @@
 - Precision, camera fitting and Auto Refine use a new solver. Face shapes, scores and recommendations can differ from those in 0.1.0.
 - Fast camera tracking runs in the browser with WebAssembly, so its frames are no longer sent to the local studio. GMR, fitting and the camera overlay still send frames to the studio on your computer.
 - The head stays steadier when you hold still in Fast tracking and in the motion sample. Turns, expressions and gaze are not smoothed.
+- Live GMR tracking and face fitting run on the graphics card when it supports Direct3D 12. A live GMR frame took 63 ms instead of 721 ms on the development machine (RTX 3090). Run Setup.cmd again to get the accelerator library. GMR now loads in the background when the studio starts, using about 5 GB of memory and 2 GB of graphics memory. Without a suitable card it runs on the processor at the previous speed.
 
 ### Removed
 
