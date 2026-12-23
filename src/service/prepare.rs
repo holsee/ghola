@@ -283,11 +283,17 @@ fn pilot(e: &mut Engine) -> Result<()> {
         .spawn()
         .expect("Install FFmpeg");
     let mut out = fs::File::create("public/motion.bin.part").unwrap();
-    for _ in 0..241 {
-        let packet = synthetic(e, ff.stdout.as_mut().unwrap())?;
+    let mut frames = ff.stdout.take().unwrap();
+    let tracked: Result<()> = (0..241).try_for_each(|_| {
+        let packet = synthetic(e, &mut frames)?;
         out.write_all(bytemuck::cast_slice(&packet)).unwrap();
-    }
-    if !ff.wait().unwrap().success() {
+        Ok(())
+    });
+    // Closing the pipe lets FFmpeg stop if tracking ended early.
+    drop(frames);
+    let decoded = ff.wait().unwrap().success();
+    tracked?;
+    if !decoded {
         return Err("Pilot decode failed");
     }
     drop(out);
