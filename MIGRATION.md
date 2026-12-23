@@ -1,6 +1,6 @@
 # Ghola Rust and WebAssembly migration
 
-Work is on `holsee/ghola-rust-wasm`, from fetched origin/main `c9e2af7` via the hybrid milestone `acbe013`.
+This report covers the move from the Python version at `c9e2af7` via the hybrid milestone `acbe013`.
 
 ## What runs where
 
