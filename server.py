@@ -1,5 +1,5 @@
-from native import native
 """Loopback-only face fitting service. Inputs live only for one request."""
+from native import native, Mesh
 import asyncio
 import os,precision,json
 from observations import observe
@@ -30,7 +30,14 @@ def pack_view(identity,expr,pose,eyes):
         raise ValueError("Invalid fit")
     return result.astype('<f4').tobytes()
 
+@lru_cache
+def mesh():
+    if not os.getenv('GHOLA_REFERENCE'):
+        return Mesh(data, [clip(i) for i in range(1,5)])
+
 def pack(identity,expr,rot):
+    if mesh():
+        return mesh().predict('fit',identity,expr,rot)
     # Only GMR predictions have a camera-space root (Y down, Z forward).
     return pack_view(identity,expr,np.diag([1,-1,-1])@rot[0]@rot[1],rot[2:])
 
@@ -74,9 +81,11 @@ def process(blob,path,ranges=()):
         return pack(refine(data,identity,expr,points,var,size),expr,rot)
     if path=='/fit': return pack(*infer(model(),crop))
     if path=='/regress':
-        _,expr,rot=infer(model(),crop)
+        identity,expr,rot=infer(model(),crop)
+        if mesh():return mesh().predict('regress',identity,expr,rot)
         return motion(expr,np.diag([1,-1,-1])@rot[0]@rot[1],rot[2:]).tobytes()
     b=precision.adjust(b,ranges)
+    if mesh():return mesh().predict('track',b,pose),gap
     x=.32*(b[14]+b[15]-b[13]-b[16])
     y=.25*(b[11]+b[12]-b[17]-b[18])
     eye=cv2.Rodrigues(np.array([y,x,0.]))[0]
