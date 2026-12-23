@@ -8,7 +8,8 @@
 
 ### Changed
 
-- **Breaking:** setup also needs stable Rust with a native Windows linker, the `wasm32-unknown-unknown` target and Node.js 22.16 or later with npm. It uses them to build the viewer, which now calculates the sample heads in the browser with WebAssembly. Run Setup.cmd again after updating.
+- **Breaking:** the studio is now a Rust program, and Python is not needed to set it up or run it. Setup needs stable Rust with rustup and a native Windows linker, Node.js 22.16 or later with npm, curl and tar. Install those and run Setup.cmd again after updating. Start.cmd, the address and `GHOLA_PORT` work as before, and saved fits still load.
+- Precision, camera fitting and Auto Refine use a new solver. Face shapes, scores and recommendations can differ from those in 0.1.0.
 - Fast camera tracking runs in the browser with WebAssembly, so its frames are no longer sent to the local studio. GMR, fitting and the camera overlay still send frames to the studio on your computer.
 - The head stays steadier when you hold still in Fast tracking and in the motion sample. Turns, expressions and gaze are not smoothed.
 

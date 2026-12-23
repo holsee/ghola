@@ -13,22 +13,15 @@ struct Frame {
     h: usize,
     rgb: Vec<u8>,
 }
+mod api;
+mod auto;
+mod geometry;
+mod guide;
+mod http;
+mod prepare;
 fn main() {
-    let mut e = Engine::new();
-    for i in 1..=4 {
-        let f = Frame::decode(&std::fs::read(format!("public/image_0{i}.jpg")).unwrap()).unwrap();
-        let face = e.detect(&f, false).unwrap();
-        let pred = e.infer(&f.resample(&face.crop(252), true));
-        let fit = e.model.shape(&pred.id);
-        let reference = e.model.shape(&read(&format!("image{i}"))[..ID]);
-        let error = fit
-            .iter()
-            .zip(reference)
-            .map(|(a, b)| (a - b).powi(2))
-            .sum::<f32>();
-        println!(
-            "Portrait {i} RMS {:.5} mm",
-            1000. * (error / (N / 3) as f32).sqrt()
-        );
+    if std::env::args().nth(1).as_deref() == Some("prepare") {
+        return prepare::run();
     }
+    http::start()
 }
