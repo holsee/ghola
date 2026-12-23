@@ -217,7 +217,10 @@ async function auto(p: Page) {
   p.on('dialog', (d) => d.accept())
   await click(p, 'deleteFit')
   await empty(p)
-  sample.pair[1][4] = original
+  // This profile's jaw already fits, so any change should be declined. The
+  // unmodified sample sits too close to a limit: whether its shape change is
+  // accepted depends on how the browser converts video, with or without a GPU.
+  sample.pair[1][4] = original + 1
   await demo()
   await start(p)
   assert(!(await p.isVisible('#acceptFit')))
