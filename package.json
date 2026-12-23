@@ -19,7 +19,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --experimental-strip-types tests/browser.ts && node --experimental-strip-types tests/features.ts && node --experimental-strip-types tests/player.ts",
+    "test": "node --experimental-strip-types tests/browser.ts && node --experimental-strip-types tests/features.ts && node --experimental-strip-types tests/player.ts && node --experimental-strip-types tests/gmr.ts",
     "build": "cargo build --release --target wasm32-unknown-unknown && tsc -p tools.json && tsc && tsx assets.ts",
     "gate": "npm run build && .venv\\Scripts\\python.exe -m tests.run gate",
     "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && node --experimental-strip-types probe.ts"

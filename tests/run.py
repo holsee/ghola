@@ -44,6 +44,7 @@ def gate():
             with urlopen(Request(host+'/track',jpg,headers={'Origin':host})) as r:
                 (folder_smoke/'0.bin').write_bytes(r.read()+struct.pack('<f',float(r.headers['X-Aperture'])))
             node('tests/player.ts')
+            node('tests/gmr.ts')
         finally:
             server.communicate(b'quit\n',timeout=10)
             if server.returncode: raise RuntimeError('Studio failed during shutdown')

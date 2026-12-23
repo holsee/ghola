@@ -1,6 +1,6 @@
 use super::*;
 use ghola::{blend, fast, EX, ID, MODEL, N, REST};
-use std::fs;
+use std::{fs, time::Instant};
 pub const ROOT: &str = "public/generated/";
 pub fn floats(bytes: &[u8]) -> Vec<f32> {
     bytes
@@ -134,6 +134,9 @@ pub struct Engine {
     guide: Detector,
     gmr: gmr::Gmr,
     glr: Option<lite::Runner>,
+    start: Instant,
+    /// Stage names and end times of the current request in milliseconds.
+    pub stages: Vec<(&'static str, f64)>,
 }
 impl Engine {
     pub fn new() -> Self {
@@ -147,13 +150,25 @@ impl Engine {
             detector,
             guide: Detector::new(2).unwrap(),
             glr: None,
+            start: Instant::now(),
+            stages: vec![],
         }
+    }
+    pub fn begin(&mut self) {
+        self.start = Instant::now();
+        self.stages.clear();
+    }
+    pub fn mark(&mut self, stage: &'static str) {
+        self.stages
+            .push((stage, self.start.elapsed().as_secs_f64() * 1000.));
     }
     pub fn detect(&self, frame: &Frame, guide: bool) -> Result<Face> {
         if guide { &self.guide } else { &self.detector }.detect(frame)
     }
     pub fn infer(&mut self, crop: &[u8]) -> Prediction {
-        let mut id = self.gmr.infer(crop.to_vec());
+        self.mark("crop");
+        let (mut id, stage) = self.gmr.infer(crop.to_vec());
+        self.mark(stage);
         let rot = id.split_off(ID + EX);
         let expr = id.split_off(ID);
         Prediction { id, expr, rot }

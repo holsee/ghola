@@ -119,6 +119,15 @@ fn serve_file(req: Request, path: &str) {
         reply(req, 200, kind, data, headers)
     }
 }
+// Each duration runs from the previous stage's end.
+fn timing(stages: &[(&str, f64)]) -> String {
+    let mut last = 0.;
+    let parts: Vec<_> = stages
+        .iter()
+        .map(|(name, end)| format!("{name};dur={:.3}", end - std::mem::replace(&mut last, *end)))
+        .collect();
+    parts.join(", ")
+}
 fn analyze(mut req: Request, path: String, worker: Worker) {
     let opts = Options {
         driver: header(&req, "X-Driver"),
@@ -136,10 +145,11 @@ fn analyze(mut req: Request, path: String, worker: Worker) {
     {
         return error(req, 413, "Image too large");
     }
-    let (result, elapsed) = worker.run(move |e| {
-        let start = std::time::Instant::now();
+    let (result, stages) = worker.run(move |e| {
+        e.begin();
         let result = e.request(&path, &bytes, opts);
-        (result, start.elapsed().as_secs_f64() * 1000.)
+        e.mark("reply");
+        (result, std::mem::take(&mut e.stages))
     });
     match result {
         Ok(Packet(values, gap)) => {
@@ -147,7 +157,8 @@ fn analyze(mut req: Request, path: String, worker: Worker) {
                 .map(|v| field("X-Aperture", &v.to_string()))
                 .into_iter()
                 .collect();
-            headers.push(field("X-Compute-Ms", &elapsed.to_string()));
+            headers.push(field("X-Compute-Ms", &stages.last().unwrap().1.to_string()));
+            headers.push(field("Server-Timing", &timing(&stages)));
             reply(
                 req,
                 200,

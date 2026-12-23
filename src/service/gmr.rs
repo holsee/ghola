@@ -48,12 +48,13 @@ impl Backend {
         Ok(out)
     }
     // A lost or reset device moves this and later frames to the CPU.
-    fn infer(&mut self, crop: &[u8]) -> Vec<f32> {
-        self.values(crop).unwrap_or_else(|reason| {
+    fn infer(&mut self, crop: &[u8]) -> (Vec<f32>, &'static str) {
+        let result = self.values(crop).unwrap_or_else(|reason| {
             eprintln!("GMR left the GPU: {reason}");
             *self = cpu();
             self.values(crop).expect("CPU inference")
-        })
+        });
+        (result, self.name())
     }
 }
 fn limit(id: &mut [f32]) {
@@ -101,7 +102,7 @@ fn open(crop: &[u8], reference: &[f32]) -> Backend {
 }
 pub struct Gmr {
     jobs: Sender<Vec<u8>>,
-    results: Receiver<Vec<f32>>,
+    results: Receiver<(Vec<f32>, &'static str)>,
 }
 impl Gmr {
     /// Starts loading in the background. The portrait warms the model and
@@ -117,7 +118,7 @@ impl Gmr {
         });
         Self { jobs, results }
     }
-    pub fn infer(&self, crop: Vec<u8>) -> Vec<f32> {
+    pub fn infer(&self, crop: Vec<u8>) -> (Vec<f32>, &'static str) {
         self.jobs.send(crop).expect("GMR stopped");
         self.results.recv().expect("GMR stopped")
     }

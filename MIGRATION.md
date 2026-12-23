@@ -5,7 +5,7 @@ Work is on `holsee/ghola-rust-wasm`, from fetched origin/main `c9e2af7` via the 
 ## What runs where
 
 - The Windows x64 loopback server is Rust. It hosts the static UI, handles video byte ranges, accepts JPEG and binary packets, and owns per-connection capture state over WebSocket. Eight request threads submit bounded jobs to one inference thread so the model handles stay on their owner thread. Capture frames are not written to disk.
-- MediaPipe's native C library handles detection for fitting and guidance. Rust runs the actual GMR and GLR LiteRT signatures with CPU XNNPACK, including identity, expression, rotations, landmarks and variances. GMR uses 252×252 crops and GLR uses 448×448. The browser compatibility probe ran GLR. GMR failed to allocate tensors at XNNPACK node 1963 in Edge. The application uses native inference for both models and does not depend on that browser allocation.
+- MediaPipe's native C library handles detection for fitting and guidance. Rust runs the actual GMR and GLR LiteRT signatures, GMR on the GPU and GLR with CPU XNNPACK, including identity, expression, rotations, landmarks and variances. GMR uses 252×252 crops and GLR uses 448×448. The browser compatibility probe ran GLR. GMR failed to allocate tensors at XNNPACK node 1963 in Edge. The application uses native inference for both models and does not depend on that browser allocation.
 - Rust performs perspective registration, camera fitting, guided capture, expression calibration and Auto Refine. The shared-shape solver uses five training views, regularized least squares with local pose and expression parameters, and two independent check views. It refines 100 identity modes with 54 expression offsets per view. This replaces the former JAX optimizer. It can produce different shapes, camera parameters and fit recommendations. Auto Refine tests the starting fit, camera-only and camera-plus-shape candidates on held-out angles before offering acceptance.
 - Browser Fast uses MediaPipe Tasks Vision and a Rust WASM kernel. A reusable canvas takes live pixels directly. Only the GMR, fitting and registration paths send those images to localhost. Rust learns the 52-to-383 mapping from the synthetic clips and composes it with the GNM expression basis during preparation. Both Fast paths read 52 mesh rows per frame. This adds an approximately 11.1 MB generated basis. The full basis is still used for native GMR, sample playback and saved profiles.
 - The 241-frame player reads precomputed packets synchronized to the film. A time-based head-only quaternion filter resets after discontinuities and runs chronologically for reproducible seeks. Eye and expression values remain untouched. Geometry, WebGL and the software fallback, lip contact, controls, local storage and browser tests use strict TypeScript. The sole tracked JavaScript is vendor Three.js. Generated JS and model artifacts remain ignored.
@@ -55,6 +55,27 @@ An independently staged Python pass took 23.78/28.50 ms total, with 1.12/1.44 ms
 
 The full 383-mode WASM replay matched the NumPy reference exactly. For live inference, maximum per-frame expression RMS errors against Python were 0.001855 mm for browser Fast and 0.000000625 mm for native Fast. Maximum browser head and eye rotation component errors were 0.0000694 and 0.000545. Maximum aperture error was 0.0000133. The player is a precomputed demonstration and contributes no live inference timing.
 
+## GMR profile
+
+GMR is a transformer with about 468 million 32-bit weights and roughly 112 billion multiply-accumulates per frame. On the CPU nearly all of the frame is that computation. The original Python path has the same cost, so the port did not introduce it. More threads help little: about 650 ms with 6 and 500 ms with 14 on an idle i5-13600K.
+
+`src/gpu.rs` runs the same model file through LiteRT's compiled model API and the WebGPU accelerator from the pinned LiteRT 2.5.0 wheel. Two settings matter. Precision is fixed at 32 bits, because the accelerator's default 16-bit mode gives wrong GMR results (identity errors up to 27). The unused second signature is hidden in memory before loading, because LiteRT otherwise compiles it and keeps a second copy of the weights. The weights and the graph in use are unchanged. A startup check compares one portrait with its stored prediction and selects the CPU if the GPU disagrees.
+
+These are milliseconds per loopback request over the 241 synthetic frames on an i5-13600K and RTX 3090, excluding the first request. Runs were sequential on a desktop in normal use, and CPU timings varied between about 0.6 and 1.3 s with other load.
+
+| Workload | p50 | p95 |
+| --- | ---: | ---: |
+| Original Python process, without HTTP | 907 | 1249 |
+| Native Rust on the CPU, `dd5855d` | 721 | 891 |
+| Native Rust on the GPU | 63 | 68 |
+| GPU, repeated on the final build under heavier load | 80 | 112 |
+
+GMR inference is 45 to 50 ms of a GPU frame. Detection takes 8 to 14 ms, mesh expansion 6 to 9 ms, and decoding, cropping and transport 4 to 5 ms. In Edge, live GMR updated about every 110 ms, including JPEG encoding, drawing and the loop's 20 ms pause. The largest differences from `dd5855d` over all frames were 0.000004 in rotation entries and 0.00006 mm in expression offsets.
+
+The first request at `dd5855d` took 2.3 s on an idle machine and 6.5 s under load. The GPU model takes 5 to 11 s to load, in the background at startup, and a GMR request made before it is ready waits for it. Process memory is 5.2 GB, against 5.9 GB before, with a 7.9 GB peak while loading.
+
+`node --experimental-strip-types tests/gmr.ts --profile` repeats the measurement with the frames written by `tests.benchmark`. Without `--profile` it uses the fixtures. It is part of `npm test` and fails if GMR leaves the GPU or the median frame exceeds 150 ms. On a machine without a suitable GPU set `GHOLA_GMR` to `cpu` for both the studio and the tests.
+
 ## Developer checks
 
 Only developer coverage tooling and the optional historical baseline comparison require Python. From the repository root after setup, use the same native toolchain and target as the build. Close Start.cmd before the gate. The gate starts its own loopback instance and re-runs preparation.
@@ -84,11 +105,11 @@ Browser application and fixture coverage comes from Istanbul statements and func
 
 ### Final automated gate
 
-The complete `npm run gate` run passed. Of 614 measured functions, 510 scored at most 4. None lacked a measurement point.
+The complete `npm run gate` run passed. Of 704 measured functions, 588 scored at most 4. None lacked a measurement point.
 
 | Language | Functions | Median | At most 4 | Maximum | At least 12 | Zero recorded hits |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Rust | 285 | 1 | 239 | 11.1411 | 0 | 1 |
-| TypeScript | 329 | 2 | 271 | 11.2868 | 0 | 44 |
+| Rust | 353 | 1 | 297 | 11.1411 | 0 | 2 |
+| TypeScript | 351 | 2 | 291 | 11.2868 | 0 | 50 |
 
-The largest scores are the WebSocket capture loop and the browser review function. Zero-hit production callbacks are the missing-pilot-frame error adapter, notification expiry, cancellation during pending camera acquisition and overlay expiry. The other 41 zero-hit TypeScript functions are in tools and tests. Their scores retain the zero coverage penalty. Remaining limits include a single Windows toolchain and Edge installation, the synthetic-only sample population, different optimizer numerics, and no real camera timing.
+The largest scores are the WebSocket capture loop and the browser review function. Zero-hit production functions are opening GMR on the CPU, which the gate does not reach on a machine with a GPU, the missing-pilot-frame error adapter, notification expiry, cancellation during pending camera acquisition, the stalled camera signal hint and overlay expiry. The other 46 zero-hit TypeScript functions are in tools and tests. Their scores retain the zero coverage penalty. Remaining limits include a single Windows toolchain and Edge installation, the synthetic-only sample population, different optimizer numerics, and no real camera timing.

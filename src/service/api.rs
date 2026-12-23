@@ -42,6 +42,7 @@ impl Engine {
                 let mut out = vec![0.; 27];
                 ghola::camera_pose(&p.rot, &mut out);
                 out.extend(self.model.delta(&p.expr));
+                self.mark("mesh");
                 Ok(Packet(out, None))
             }
             _ => Err("Invalid driver"),
@@ -83,7 +84,9 @@ impl Engine {
     }
     fn process(&mut self, path: &str, data: &[u8], ranges: &Value) -> Result<Packet> {
         let f = Frame::decode(data)?;
+        self.mark("decode");
         let face = self.detect(&f, false)?;
+        self.mark("detect");
         if path.ends_with("fit") {
             return Ok(Packet(self.fit(&f, face, path == "/camera-fit")?, None));
         }
