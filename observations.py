@@ -1,10 +1,11 @@
+from native import native
 import numpy as np, cv2,json
 from functools import lru_cache
 from predict import Interpreter,mp
 idx=np.array(json.load(open('glr.json'))['signatures'][0]['tasks'][0]['landmarks']['landmark_indices'])
 @lru_cache
 def glr():
-    return Interpreter(model_path='glr.tflite',num_threads=4).get_signature_runner('serving_default')
+    return native('glr') or Interpreter(model_path='glr.tflite',num_threads=4).get_signature_runner('serving_default')
 
 def observe(frame,det):
     rgb=cv2.cvtColor(frame,cv2.COLOR_BGR2RGB)

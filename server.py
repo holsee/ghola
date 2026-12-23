@@ -1,3 +1,4 @@
+from native import native
 """Loopback-only face fitting service. Inputs live only for one request."""
 import asyncio
 import os,precision,json
@@ -39,7 +40,7 @@ def pack_neutral(identity):
 
 @lru_cache
 def model():
-    return Interpreter(model_path="model.tflite",num_threads=6).get_signature_runner("inference")
+    return native('gmr') or Interpreter(model_path="model.tflite",num_threads=6).get_signature_runner("inference")
 
 @lru_cache
 def tracker():

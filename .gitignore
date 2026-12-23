@@ -21,3 +21,4 @@ __pycache__/
 /public/generated/
 !Cargo.lock
 *.profraw
+/.ghola-tools/

@@ -6,3 +6,11 @@ publish = false
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[features]
+native = []
+
+[[bin]]
+name = "inference"
+path = "src/bin/inference.rs"
+required-features = ["native"]
