@@ -1,0 +1,17 @@
+services:
+  studio:
+    build: .
+    image: ghola
+    init: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    # The studio listens on every interface inside the container, so publish the
+    # port to 127.0.0.1 only. Both sides must use the same port, because the
+    # studio refuses requests for any other address.
+    ports: ['127.0.0.1:${GHOLA_PORT:-18658}:${GHOLA_PORT:-18658}']
+    environment:
+      GHOLA_BIND: 0.0.0.0
+      GHOLA_PORT: ${GHOLA_PORT:-18658}
+    volumes: ['data:/data']
+volumes:
+  data:

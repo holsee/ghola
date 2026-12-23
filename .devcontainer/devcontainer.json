@@ -1,0 +1,15 @@
+{
+  "name": "Ghola",
+  "build": { "dockerfile": "../Dockerfile", "context": "..", "target": "dev" },
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/ghola,type=bind",
+  "workspaceFolder": "/workspaces/ghola",
+  // Linux dependencies and builds stay out of a Windows checkout.
+  "mounts": [
+    "source=ghola-node-modules-${devcontainerId},target=/workspaces/ghola/node_modules,type=volume",
+    "source=ghola-target-${devcontainerId},target=/workspaces/ghola/target,type=volume"
+  ],
+  "remoteUser": "dev",
+  "containerEnv": { "GHOLA_GMR": "cpu" },
+  "forwardPorts": [18658],
+  "postCreateCommand": "npm ci && node --experimental-strip-types bootstrap.ts libraries"
+}

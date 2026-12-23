@@ -5,6 +5,8 @@
 ### Added
 
 - Explore camera tracking, Precision and Auto Refine in the [full walkthrough](media/Ghola.mp4?raw=true) and [72-image feature gallery](media/Features.md).
+- Run Ghola in Docker with `docker compose up --build`. GMR runs on the processor there and takes about 400 ms per frame on the development machine. The page is still available only at 127.0.0.1 on your own computer.
+- Develop in a dev container without installing Rust or Node.js.
 
 ### Changed
 
