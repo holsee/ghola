@@ -61,16 +61,14 @@ async function run() {
   const packets = rows.map((row) => row.packet)
   if (option('save')) save(packets, option('save'))
   if (option('compare')) compare(packets, option('compare'))
-  if (process.env.GHOLA_GMR === 'cpu')
-    return console.log('SKIPPED the graphics card and speed checks, because GHOLA_GMR=cpu')
-  assert(
-    warm.every((row) => row.stages.some(([name]) => name === 'gmr-gpu')),
-    'GMR ran on the CPU. See the reason in the studio output',
-  )
+  const accelerated = warm.every((row) => row.stages.some(([name]) => name === 'gmr-gpu'))
   const median = quantile(
     warm.map((row) => row.stages.at(-1)![1]),
     0.5,
   )
+  if (process.env.GHOLA_GMR === 'cpu')
+    return console.log('SKIPPED the graphics card and speed checks, because GHOLA_GMR=cpu')
+  assert(accelerated, 'GMR ran on the CPU. See the reason in the studio output')
   assert(median < LIMIT, 'median GMR frame took ' + median + ' ms')
 }
 await run()

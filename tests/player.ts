@@ -143,7 +143,12 @@ async function run(software: boolean) {
         : [],
     })
     await p.addInitScript({ content: script!.code! })
-    await p.goto(url)
+    const open = new Set<string>()
+    p.on('request', (r) => open.add(r.url()))
+    p.on('requestfinished', (r) => open.delete(r.url()))
+    await p.goto(url).catch((cause) => {
+      throw Error('Page did not load. Unfinished: ' + [...open].join(' '), { cause })
+    })
     await p.waitForSelector('#samples button:enabled')
     if (process.argv.includes('--profile')) return await profile(p, 241)
     await pilot(p, software)
