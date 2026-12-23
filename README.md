@@ -14,7 +14,9 @@ The walkthrough feeds a prerecorded synthetic avatar into a simulated webcam. Gh
 
 ## Install on Windows x64
 
-Use Python 3.12 with the Windows Python launcher, Git, curl and a recent Edge browser. Allow several GB for packages, models and the fitter. From the repository root in PowerShell run
+This branch uses Rust, browser WebAssembly and strict TypeScript. See the [migration report](MIGRATION.md) for implementation boundaries and verification.
+
+Install stable Rust with a native Windows linker, run `rustup target add wasm32-unknown-unknown`, and install Node.js 22.16 or later with npm. Use Python 3.12 with the Windows Python launcher, Git, curl and a recent Edge browser. Allow several GB for packages, models and the fitter. From the repository root in PowerShell run
 
 ```powershell
 .\Setup.cmd
@@ -23,7 +25,7 @@ Use Python 3.12 with the Windows Python launcher, Git, curl and a recent Edge br
 
 Open [the local studio](http://127.0.0.1:18658/) and keep the terminal open. Stop it with Ctrl+C. After the first setup, run only Start.cmd. To use a different free loopback port set `$env:GHOLA_PORT = '18767'` before starting and use that port in the URL.
 
-Setup installs pinned packages into `.venv`, fetches a pinned Google GNM revision into `.fitdeps`, verifies model downloads with SHA-256 and builds topology, lip contact and sample animation files locally. If you already have the five files named in [prepare.py](prepare.py), point `GHOLA_MODEL_CACHE` at their directory to reuse them. Setup still needs network access for Git and pip. For a Python installation without the launcher, create `.venv` with `python -m venv .venv` first.
+Setup installs pinned packages into `.venv`, fetches a pinned Google GNM revision into `.fitdeps`, verifies model downloads with SHA-256 and builds topology, lip contact and sample animation files locally. If you already have the five files named in [prepare.py](prepare.py), point `GHOLA_MODEL_CACHE` at their directory to reuse them. Setup still needs network access for Git, npm and pip. For a Python installation without the launcher, create `.venv` with `python -m venv .venv` first.
 
 ## Try the motion sample
 
