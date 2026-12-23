@@ -1,0 +1,16 @@
+{
+  "devDependencies": {
+    "@litertjs/core": "^2.6.0",
+    "@types/node": "^22.20.8",
+    "@types/three": "^0.188.0",
+    "fflate": "^0.8.4",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "5.9"
+  },
+  "private": true,
+  "scripts": {
+    "build": "cargo build --release --target wasm32-unknown-unknown && tsc && tsx assets.ts",
+    "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && tsx probe.ts"
+  }
+}

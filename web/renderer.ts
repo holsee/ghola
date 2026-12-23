@@ -8,23 +8,23 @@ export function makeRenderer(){
     const context=canvas.getContext('webgl2',{alpha:true,antialias:true})
     if(context)return new T.WebGLRenderer({canvas,context,alpha:true,antialias:true})
   }catch(e){console.warn('Using canvas mesh renderer',e)}
-  const el=document.createElement('canvas'),ctx=el.getContext('2d')
+  const el=document.createElement('canvas'),ctx=el.getContext('2d')!
   el.dataset.renderer='software'
   let scale=1,left=0,width=1
   const v=new T.Vector3(),m=new T.Matrix4()
   return {
     domElement:el,setPixelRatio(){},setScissorTest(){},setScissor(){},
-    setSize(w,h){
+    setSize(w:number,h:number){
       if(!w||!h)return
       scale=Math.min(1.5,930/Math.max(w,h))
       el.width=Math.round(w*scale);el.height=Math.round(h*scale)
       el.style.width=w+'px';el.style.height=h+'px'
     },
-    setViewport(x,y,w){left=Math.round(x*scale);width=Math.round((x+w)*scale)-left},
-    render(scene,camera){
+    setViewport(x:number,y:number,w:number,_h:number){left=Math.round(x*scale);width=Math.round((x+w)*scale)-left},
+    render(scene:T.Scene,camera:T.Camera){
       const W=width,H=el.height
       if(W<1||H<1)return
-      const [body,grid]=scene.children[0].children,geo=body.geometry
+      const [body,grid]=scene.children[0].children as [T.Mesh<T.BufferGeometry,T.Material[]>,T.LineSegments<T.BufferGeometry,T.LineBasicMaterial>],geo=body.geometry
       const {position,normal,color}=geo.attributes
       if(!normal)return
       const img=ctx.createImageData(W,H),rgba=img.data,depth=new Float32Array(W*H).fill(Infinity)
@@ -37,7 +37,7 @@ export function makeRenderer(){
         v.fromBufferAttribute(normal,i).transformDirection(body.matrixWorld)
         light[i]=.46+.63*Math.max(0,v.x*.28+v.y*.48+v.z*.83)
       }
-      const tri=geo.index.array,cols=color.array,alpha=body.material[1].opacity
+      const tri=geo.index!.array,cols=color.array,alpha=body.material[1].opacity
       for(let k=0;k<tri.length;k+=3){
         const a=tri[k],b=tri[k+1],d=tri[k+2],x=X[a],y=Y[a]
         const u=X[b]-x,v=X[d]-x,s=Y[b]-y,t=Y[d]-y,det=u*t-v*s
@@ -59,7 +59,7 @@ export function makeRenderer(){
         }
       }
       if(grid.visible){
-        const edges=grid.geometry.index.array,opacity=grid.material.opacity
+        const edges=grid.geometry.index!.array,opacity=grid.material.opacity
         for(let k=0;k<edges.length;k+=2){
           const a=edges[k],b=edges[k+1],dx=X[b]-X[a],dy=Y[b]-Y[a],steps=Math.max(1,Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))))
           for(let j=0;j<steps;j++){

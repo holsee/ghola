@@ -102,7 +102,7 @@ async def local(req,handler):
         raise web.HTTPForbidden()
     res=await handler(req)
     res.headers.update({'Cache-Control':'no-store','X-Frame-Options':'DENY',
-        'Content-Security-Policy':"default-src 'self'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"})
+        'Content-Security-Policy':"default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"})
     return res
 
 async def analyze(req):

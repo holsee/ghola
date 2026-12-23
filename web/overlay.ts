@@ -1,6 +1,6 @@
 import * as T from '/three.js'
 import {makeContact} from './contact.js'
-const $=s=>document.querySelector(s)
+import {$,type Packet} from './dom.js'
 
 export async function projector(){
  const [topo,map]=await Promise.all(['/topology.json','/next/contact.json'].map(async u=>(await fetch(u)).json()))
@@ -20,8 +20,8 @@ export async function projector(){
  scene.add(depth,grid)
  const rot=new T.Matrix3(),p=new T.Vector3(),pivot=new T.Vector3()
  const eyes=[0,1].map(()=>new T.Matrix3())
- return (base,packet,k,w,h)=>{
-   const motion=packet.subarray(13)
+ return (base:Packet,packet:Packet,k:number,w:number,h:number)=>{
+   const motion:Packet=packet.subarray(13)
    motion.gap=packet.gap
    motion.baseline=packet.baseline
    contact.update(base,motion,motion,k)
@@ -54,12 +54,12 @@ export async function projector(){
  }
 }
 
-export function alignment(state){
- let active=false,frozen=false,epoch=0,render,expiry,controller
+export function alignment(state:()=>{video:HTMLVideoElement,previous:Packet,ranges:unknown[],baseline?:number,lens:number}){
+ let active=false,frozen=false,epoch=0,render:Awaited<ReturnType<typeof projector>>,expiry:number,controller:AbortController
  const [photo,lines]=$('#frame').querySelectorAll('canvas')
  const button=$('#overlay'),freeze=$('#freeze'),alpha=$('#alpha')
  const originalStats=$('.stats').textContent
- const label=text=>$('#status').textContent=text
+ const label=(text:string)=>$('#status').textContent=text
  function erase(){
    lines.width=photo.width=1
    freeze.disabled=true
@@ -72,11 +72,11 @@ export function alignment(state){
    active=frozen=false
    freeze.textContent='Freeze'
    $('#alignment').hidden=true
-   button.setAttribute('aria-pressed',false)
+   button.setAttribute('aria-pressed','false')
    $('#stage').classList.remove('aligning')
    $('.stats').textContent=originalStats
  }
- async function loop(token){
+ async function loop(token:number){
    while(token===epoch&&!frozen){
      const {video,previous,ranges,baseline,lens}=state()
      const k=+$('#amount').value/100
@@ -85,17 +85,17 @@ export function alignment(state){
      const w=frame.width=Math.round(video.videoWidth*scale),h=frame.height=Math.round(video.videoHeight*scale)
      const start=performance.now()
      try{
-       frame.getContext('2d').drawImage(video,0,0,w,h)
-       const blob=await new Promise(resolve=>frame.toBlob(resolve,'image/jpeg',.94))
+       frame.getContext('2d')!.drawImage(video,0,0,w,h)
+       const blob=await new Promise<Blob>((resolve,reject)=>frame.toBlob(b=>b?resolve(b):reject(Error('Encoding failed')),'image/jpeg',.94))
        if(token!==epoch)return
        controller=new AbortController()
        const response=await fetch('/overlay',{method:'POST',signal:controller.signal,
          headers:{'X-Lens':String(lens),'X-Driver':$('#quality').value,'X-Ranges':JSON.stringify(ranges),'X-Strength':String(k)},
          body:new Blob([previous.subarray(0,17821*3),blob])})
        if(!response.ok)throw Error('Face unavailable')
-       const packet=new Float32Array(await response.arrayBuffer())
+       const packet=new Float32Array(await response.arrayBuffer()) as Packet
        if(token!==epoch)return
-       if(response.headers.has('X-Aperture'))packet.gap=+response.headers.get('X-Aperture')
+       if(response.headers.has('X-Aperture'))packet.gap=+response.headers.get('X-Aperture')!
        packet.baseline=baseline
        render??=await projector()
        if(token!==epoch)return
@@ -103,8 +103,8 @@ export function alignment(state){
        const wire=render(previous,packet,k,w,h)
        photo.width=w;photo.height=h
        lines.width=wire.width;lines.height=wire.height
-       photo.getContext('2d').drawImage(frame,0,0)
-       lines.getContext('2d').drawImage(wire,0,0)
+       photo.getContext('2d')!.drawImage(frame,0,0)
+       lines.getContext('2d')!.drawImage(wire,0,0)
        label('Live · Camera overlay')
        freeze.disabled=false
        clearTimeout(expiry)
@@ -115,27 +115,27 @@ export function alignment(state){
        erase()
        if(w&&h&&performance.now()-start<1800){
          photo.width=w;photo.height=h
-         photo.getContext('2d').drawImage(frame,0,0)
+         photo.getContext('2d')!.drawImage(frame,0,0)
        }
        label('Looking for one face…')
      }
-     await new Promise(resolve=>setTimeout(resolve,35))
+     await new Promise<Blob>((resolve,reject)=>setTimeout(resolve,35))
    }
  }
  function open(){
    active=true
-   button.setAttribute('aria-pressed',true)
+   button.setAttribute('aria-pressed','true')
    $('#alignment').hidden=false
    $('#stage').classList.add('aligning')
    $('.stats').textContent='Mirrored · Estimated lens and pose'
    label('Aligning mesh…')
    loop(++epoch)
  }
- alpha.oninput=()=>{
-   lines.style.opacity=alpha.value/100
+ const opacity=alpha.oninput=()=>{
+   lines.style.opacity=String(+alpha.value/100)
    $('#alphaLabel').textContent=alpha.value+'%'
  }
- alpha.oninput()
+ opacity()
  freeze.onclick=()=>{
    frozen=!frozen
    epoch++

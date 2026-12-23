@@ -1,8 +1,14 @@
 # Changelog
 
-## Unreleased
+## [Unreleased]
+
+### Added
 
 - Explore camera tracking, Precision and Auto Refine in the [full walkthrough](media/Ghola.mp4?raw=true) and [72-image feature gallery](media/Features.md).
+
+### Changed
+
+- **Breaking:** setup also needs stable Rust with a native Windows linker, the `wasm32-unknown-unknown` target and Node.js 22.16 or later with npm. It uses them to build the viewer, which now calculates the sample heads in the browser with WebAssembly. Run Setup.cmd again after updating.
 
 ## 0.1.0 - 2026-12-22
 

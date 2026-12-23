@@ -1,27 +1,28 @@
+import type {Packet} from './dom.js'
 ﻿// Distances are expressed in model metres. Apply to the smoothed expression
 // on this particular neutral shape, before any head rotation or camera zoom.
-export function makeContact(map,count){
+export function makeContact(map:{pairs:number[][],ids:number[],anchors:number[],weight:number[]},count:number){
   const {pairs,ids,anchors,weight}=map
   const y=new Float32Array(count),z=new Float32Array(count)
   const dy=new Float32Array(pairs.length*2),dz=dy.slice()
-  let previous
-  function update(base,current,target,strength){
+  let previous:Packet|undefined
+  function update(base:Packet,current:Packet,target:Packet,strength:number){
     y.fill(0)
     z.fill(0)
     if(!Number.isFinite(target?.gap)){previous=undefined;return}
     const floor=Math.min(.012,Math.max(.004,(target.baseline??.003)+.003))
-    const raw=Math.max(0,target.gap-floor)
+    const raw=Math.max(0,target.gap!-floor)
     // Reduce jitter around contact, without averaging away a speech closure.
     if(previous!==target){
       const last=previous?.opening??raw
       target.opening=raw===0?0:Math.abs(last-raw)>.01?raw:.8*raw+.2*last
       previous=target
     }
-    const opening=target.opening
+    const opening=target.opening!
     if(opening>=.085)return
     const mix=strength*Math.min(1,(.085-opening)/.05)
     const seal=Math.max(0,1-opening/.024)
-    function axis(i,k){return base[3*i+k]+strength*current[27+3*i+k]}
+    function axis(i:number,k:number){return base[3*i+k]+strength*current[27+3*i+k]}
     for(let j=0;j<pairs.length;j++){
       const [a,b,taper]=pairs[j]
       const gap=axis(a,1)-axis(b,1)

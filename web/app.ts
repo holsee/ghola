@@ -1,7 +1,11 @@
+import {sample} from './core.js'
+type ResultProfile={pair:number[][],baseline?:number,demo?:number,ranges:unknown[],metrics:{instant:number,precision:number,frames:number[][],relative:number,change:number}}
+type Settings={label:string,ranges:unknown[],profile:Partial<ResultProfile>|null}
+type Review={shape:string,choice:number,reason:string,lens:number,scores:number[][][],packets:string[][]}
 import {alignment,projector} from './overlay.js'
 import {createViewer} from './mesh.js'
-const $=selector=>document.querySelector(selector)
-const paths={
+import {$,type Packet} from './dom.js'
+const paths:Record<string,string>={
  lock:'M6 10h12v11H6z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3',
  mesh:'M12 2 3 7v10l9 5 9-5V7z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5v10 M16.5 4.5l-9 5v10 M3 12l9 5 9-5',
  reset:'M3 4v6h6 M3 10a9 9 0 1 1 2 8',
@@ -11,34 +15,34 @@ const paths={
  camera:'M3 6h4l2-3h6l2 3h4v14H3z M16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
  upload:'M12 15V3 M7 8l5-5 5 5 M4 14v6h16v-6'
 }
-function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
-document.querySelectorAll('i').forEach(i=>i.innerHTML=icon(i.dataset.icon))
-const status=s=>$('#status').textContent=s
-let timer
-function notify(message){
+function icon(k:string){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>'}
+document.querySelectorAll('i').forEach(i=>i.innerHTML=icon(i.dataset.icon!))
+const status=(s:string)=>$('#status').textContent=s
+let timer:number
+function notify(message:string){
  clearTimeout(timer)
  $('#message').textContent=message
  $('#message').hidden=false
  timer=setTimeout(()=>$('#message').hidden=true,5000)
 }
-async function get(path,body){
+async function get(path:string,body?:BodyInit){
  const response=await fetch(path,body?{method:'POST',body,headers:path==='/track'?{'X-Ranges':JSON.stringify(ranges)}:{}}:undefined)
  if(!response.ok)throw Error(response.status===422?await response.text():'Could not process this frame.')
- const data=new Float32Array(await response.arrayBuffer())
+ const data=new Float32Array(await response.arrayBuffer()) as Packet
  if(response.headers.has('X-Aperture')){
    data.gap=Number(response.headers.get('X-Aperture'))
    data.baseline=profile?.baseline
  }
  return data
 }
-let lens=1.25,undo,auto=false,checks=[],lastCheck,total=12
-let previous,profile,ranges=[],viewer,selection=1,generation=0,stream,playing=false
+let lens=1.25,undo:(Settings&{data:Packet,lens:number})|null,auto=false,checks:Blob[]=[],lastCheck:Blob|null,total=12
+let previous:Packet,profile:Partial<ResultProfile>|null,ranges:unknown[]=[],viewer:Awaited<ReturnType<typeof createViewer>>,selection=1,generation=0,stream:MediaStream|null,playing=false
 const video=$('video'),source=$('#source'),play=$('#play'),camera=$('#camera')
-function busy(state){
+function busy(state:boolean){
  $('#overlay').disabled=$('#auto').disabled=state
- document.querySelectorAll('aside button').forEach(btn=>btn.disabled=state)
+ document.querySelectorAll<HTMLButtonElement>('aside button').forEach(btn=>btn.disabled=state)
 }
-function choose(index,src,label){
+function choose(index:number,src:string,label:string){
  lens=1.25
  undo=null
  $('#refined').hidden=true
@@ -51,9 +55,9 @@ function choose(index,src,label){
  $('.backdrop').src=src
  source.alt=label
  $('#mode').textContent=label
- document.querySelectorAll('#samples button').forEach((b,j)=>b.setAttribute('aria-pressed',index===j+1))
- $('#amount').value=100
- $('#amount').oninput()
+ document.querySelectorAll('#samples button').forEach((b,j)=>b.setAttribute('aria-pressed',String(index===j+1)))
+ $('#amount').value='100'
+ updateAmount()
  status('Identity fitted')
 }
 const align=alignment(()=>({video,previous,ranges,lens,baseline:profile?.baseline}))
@@ -72,34 +76,34 @@ function stop(){
  source.hidden=play.hidden=false
  camera.innerHTML=icon('camera')+'Use camera'
  play.innerHTML=icon('play')+'Play motion'
- play.setAttribute('aria-pressed',false)
+ play.setAttribute('aria-pressed',String(false))
  $('#detail').textContent='Set to 0% for the neutral face.'
  playing=false
  viewer.pose()
  status('Identity fitted')
 }
-async function load(i){
+async function load(i:number){
  stop()
  busy(true)
  try{
-   viewer.set(previous=await get('/sample/'+i))
+   viewer.set(previous=await sample(i))
    choose(i,'image_0'+i+'.jpg','Sample 0'+i)
- }catch(e){notify(e.message)}finally{busy(false)}
+ }catch(e){notify(e instanceof Error?e.message:String(e))}finally{busy(false)}
 }
-function encode(image,width,height,limit=1280){
+function encode(image:CanvasImageSource,width:number,height:number,limit=1280){
  const scale=Math.min(1,limit/Math.max(width,height))
  const canvas=document.createElement('canvas')
  canvas.width=Math.round(width*scale)
  canvas.height=Math.round(height*scale)
- canvas.getContext('2d').drawImage(image,0,0,canvas.width,canvas.height)
- return new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94))
+ canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height)
+ return new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error('Encoding failed')),'image/jpeg',.94))
 }
-async function fit(blob,label,path='/fit'){
+async function fit(blob:Blob,label:string,path='/fit'){
  status(path==='/camera-fit'?'Refining facial proportions…':'Fitting identity…')
  viewer.set(previous=await get(path,blob))
  choose(0,URL.createObjectURL(blob),label)
 }
-$('#amount').oninput=()=>{
+const updateAmount=$('#amount').oninput=()=>{
  const k=+$('#amount').value
  $('#percent').value=k+'%'
  $('#amount').style.background='linear-gradient(to right,#175eef '+k+'%,#dbe6f5 '+k+'%)'
@@ -107,7 +111,7 @@ $('#amount').oninput=()=>{
 }
 $('#photo').onclick=()=>$('#file').click()
 $('#file').onchange=async e=>{
- const file=e.target.files[0]
+ const file=$('#file').files?.[0]
  if(!file)return
  stop()
  busy(true)
@@ -116,14 +120,14 @@ $('#file').onchange=async e=>{
    const blob=await encode(bitmap,bitmap.width,bitmap.height)
    bitmap.close()
    await fit(blob,'My photo')
- }catch(error){notify(error.message);status('Previous fit kept')}
- finally{busy(false);e.target.value=''}
+ }catch(error){notify(String(error));status('Previous fit kept')}
+ finally{busy(false);$('#file').value=''}
 }
 play.onclick=async()=>{
  if(playing){stop();return}
  const token=++generation
  playing=true
- play.setAttribute('aria-pressed',true)
+ play.setAttribute('aria-pressed',String(true))
  play.innerHTML=icon('stop')+'Stop motion'
  status('Motion preview')
  $('#detail').textContent='Synthetic motion · Identity locked'
@@ -131,14 +135,14 @@ play.onclick=async()=>{
  while(token===generation){
    const t=performance.now()
    try{
-     const data=await get('/motion/'+(selection||1)+'/'+Math.floor((t-start)/100))
+     const data=await sample(selection||1,Math.floor((t-start)/100))
      if(token===generation)viewer.pose(data)
-   }catch(e){if(token===generation){stop();notify(e.message)}return}
+   }catch(e){if(token===generation){stop();notify(e instanceof Error?e.message:String(e))}return}
    await new Promise(r=>setTimeout(r,Math.max(1,100-performance.now()+t)))
  }
 }
-const capture=limit=>encode(video,video.videoWidth,video.videoHeight,limit)
-async function track(token){
+const capture=(limit:number)=>encode(video,video.videoWidth,video.videoHeight,limit)
+async function track(token:number){
  while(token===generation){
    try{
      const path=$('#quality').value
@@ -150,12 +154,12 @@ async function track(token){
    await new Promise(r=>setTimeout(r,20))
  }
 }
-$('#fit').onclick=async()=>{
+const fitCamera=$('#fit').onclick=async()=>{
  align.close()
  const token=++generation
  busy(true)
  try{await fit(await capture(1280),'Camera fit','/camera-fit')}
- catch(e){notify(e.message)}
+ catch(e){notify(e instanceof Error?e.message:String(e))}
  finally{busy(false);if(stream)track(token)}
 }
 camera.onclick=async()=>{
@@ -172,7 +176,7 @@ camera.onclick=async()=>{
    $('#overlay').hidden=false
    camera.innerHTML=icon('stop')+'Stop camera'
    $('#detail').textContent='Face forward with a relaxed jaw for Fit current face. Fast mode estimates motion from landmarks.'
-   if(selection)await $('#fit').onclick()
+   if(selection)await fitCamera()
    else track(++generation)
  }catch(e){stop();notify('Camera unavailable. Check browser permissions or choose a photo.')}
  finally{busy(false)}
@@ -194,10 +198,10 @@ try{
 // Precision state is scoped to this tab unless the user explicitly saves.
 // Preserve the original storage namespace across the Ghola rename.
 const dialog=$('#guide'),feed=$('#feed'),key='forma.precision.1'
-let comparison,ws,session=0,pending=false,step=0
+let comparison:{result:ResultProfile,meshes:Packet[]}|null,ws:WebSocket|null,session=0,pending=false,step=0
 const instructions=['Front view','Left view','Right view','Chin up','Chin down','Left and down','Right and up','Smile','Open jaw','Pursed lips','Blink','Raised brows']
 function release(){
- feed.srcObject?.getTracks().forEach(t=>t.stop())
+ (feed.srcObject as MediaStream|null)?.getTracks().forEach(t=>t.stop())
  feed.srcObject=null
 }
 function cancel(){
@@ -227,7 +231,7 @@ $('#precision').onclick=()=>{
 $('#cancel').onclick=cancel
 dialog.oncancel=cancel
 window.addEventListener('pagehide',cancel)
-function failure(msg){
+function failure(msg:string){
  checks=[];lastCheck=null
  clearTimeout(stale)
  $('#meters').hidden=true
@@ -239,8 +243,8 @@ function failure(msg){
  $('#instruction').textContent='Calibration paused'
  $('#feedback').textContent=msg
 }
-let stale,skipQueued=false
-function showGuide(info){
+let stale:number,skipQueued=false
+function showGuide(info:{hint:string,ready?:boolean,hold?:number,captured?:boolean,turn?:number[],tilt?:number[],strength?:number[]}){
  clearTimeout(stale)
  const active=step<total&&!$('.feed').hidden&&dialog.open
  $('#meters').hidden=!active
@@ -248,7 +252,7 @@ function showGuide(info){
  $('#oval').classList.toggle('ready',!!info.ready)
  if(!active)return
  const strength=!!info.strength
- for(const id of ['turn','tilt','strength']){
+ for(const id of ['turn','tilt','strength'] as const){
    const row=$('#'+id)
    row.hidden=(id==='strength')!==strength
    const axis=info[id]
@@ -256,7 +260,7 @@ function showGuide(info){
    if(!axis)continue
    const [value,goal,half]=axis
    const range=id==='turn'?40:32
-   const pos=n=>Math.max(0,Math.min(100,100*(strength?n:(1+n/range)/2)))
+   const pos=(n:number)=>Math.max(0,Math.min(100,100*(strength?n:(1+n/range)/2)))
    const left=strength?pos(goal):pos(goal-half)
    row.style.setProperty('--start',left+'%')
    row.style.setProperty('--width',((strength?100:pos(goal+half))-left)+'%')
@@ -264,7 +268,7 @@ function showGuide(info){
  }
  $('#stability').hidden=step>=7
  const pct=info.hold||0
- $('#hold').setAttribute('aria-valuenow',pct)
+ $('#hold').setAttribute('aria-valuenow',String(pct))
  $('#hold b').style.width=pct+'%'
  $('#holdPercent').textContent=pct+'%'
  if(!info.captured&&info.hint!=='Checking camera signal…'&&feed.srcObject)stale=setTimeout(()=>showGuide({hint:'Checking camera signal…'}),1500)
@@ -281,14 +285,14 @@ function promptStep(){
  $('#oval').classList.remove('ready')
  if(step===total){release();$('.feed').hidden=true}
 }
-async function submit(token){
+async function submit(token:number){
  if(token!==session||pending||!feed.srcObject||step>=total)return
  pending=true
  const blob=await encode(feed,feed.videoWidth,feed.videoHeight,960)
  if(token===session&&ws?.readyState===1){
    if(!blob){failure('No image received. Check your camera.');return}
    if(auto&&step>=5)lastCheck=blob
-   ws.send(blob)
+   ws!.send(blob)
  }
 }
 $('#skip').onclick=()=>{
@@ -296,7 +300,7 @@ $('#skip').onclick=()=>{
  $('#skip').disabled=true
  if(pending){skipQueued=true;return}
  pending=true
- ws.send('skip')
+ ws!.send('skip')
 }
 $('#retry').onclick=()=>{cancel();$(auto?'#auto':'#precision').click()}
 $('#begin').onclick=async()=>{
@@ -316,25 +320,25 @@ $('#begin').onclick=async()=>{
    if(token!==session)return
    media.getVideoTracks()[0].onended=()=>{if(token===session)failure('Camera disconnected.')}
    ws=new WebSocket('ws://'+location.host+'/guide'+(auto?'?auto=1':''))
-   ws.onopen=()=>{
+   ws!.onopen=()=>{
      if(token!==session)return
-     if(auto)ws.send(new Blob([new Float32Array([lens]),previous.subarray(0,meshSize)]))
+     if(auto)ws!.send(new Blob([new Float32Array([lens]),previous.subarray(0,meshSize)]))
      setTimeout(()=>submit(token),400)
    }
-   ws.onclose=()=>{if(token===session)failure('Local connection closed. Please retry.')}
-   ws.onmessage=async e=>{
+   ws!.onclose=()=>{if(token===session)failure('Local connection closed. Please retry.')}
+   ws!.onmessage=async e=>{
      if(token!==session)return
      const info=JSON.parse(e.data)
      pending=false
      if(info.error)return failure(info.error)
      if(info.refinement){
-       ws.onclose=null
+       ws!.onclose=null
        const images=checks
        cancel()
        return preview(info.refinement,images)
      }
      if(info.pair){
-       ws.onclose=null
+       ws!.onclose=null
        return review(info,token)
      }
      if(info.elapsed){
@@ -345,16 +349,16 @@ $('#begin').onclick=async()=>{
        $('#skip').disabled=true
        if(info.captured){
          showGuide({...info,hint:'✓ Captured',ready:true,hold:100})
-         if(auto&&step>=5){checks.push(lastCheck);lastCheck=null}
+         if(auto&&step>=5){if(lastCheck)checks.push(lastCheck);lastCheck=null}
          if(info.step===total)release()
          if(auto&&info.step===7){step=7;promptStep();return}
-         await new Promise(resolve=>setTimeout(resolve,450))
+         await new Promise<Blob>((resolve,reject)=>setTimeout(resolve,450))
          if(token!==session)return
        }
        step=info.step
        promptStep()
      }else{
-       if(skipQueued){pending=true;ws.send('skip');return}
+       if(skipQueued){pending=true;ws!.send('skip');return}
        showGuide(info)
      }
      if(step<total)setTimeout(()=>submit(token),info.step!==undefined?350:145)
@@ -369,21 +373,21 @@ $('#demo').onclick=async()=>{
    if(token===session)await review({...data,demo},token)
  }catch{if(token===session)failure('Sample unavailable.')}
 }
-function switchView(which){
- const tags=[...$('#tags').children]
+function switchView(which:number){
+ const tags=[...$('#tags').children] as HTMLElement[]
  tags[0].hidden=which===1
  tags[1].hidden=which===0
- ;['#onlyA','#onlyB','#both'].forEach((s,i)=>$(s).setAttribute('aria-pressed',i===which))
- if(which===2)viewer.compare(comparison.meshes)
+ ;['#onlyA','#onlyB','#both'].forEach((s,i)=>$(s).setAttribute('aria-pressed',String(i===which)))
+ if(which===2)viewer.compare(comparison!.meshes)
  else{
    viewer.compare(null)
-   viewer.set(comparison.meshes[which])
+   viewer.set(comparison!.meshes[which])
  }
 }
 $('#onlyA').onclick=()=>switchView(0)
 $('#onlyB').onclick=()=>switchView(1)
 $('#both').onclick=()=>switchView(2)
-async function review(result,token){
+async function review(result:ResultProfile,token:number){
  try{
    const meshes=await Promise.all(result.pair.map(x=>get('/shape',new Float32Array(x))))
    if(token!==session)return
@@ -397,7 +401,7 @@ async function review(result,token){
    $('#counts').textContent='5 fitting views · '+m.frames.length+' separate test views'
    $('#scoreA').textContent=m.instant.toFixed(3)+'%'
    $('#scoreB').textContent=m.precision.toFixed(3)+'%'
-   const bars=document.querySelectorAll('.bar b')
+   const bars=document.querySelectorAll<HTMLElement>('.bar b')
    ;[m.instant,m.precision].forEach((v,i)=>bars[i].style.width=(100*v/Math.max(m.instant,m.precision))+'%')
    $('#diff').style.color=m.change<=0?'#087755':'#ac4835'
    $('#diff').textContent=(m.change>0?'+':'')+m.change.toFixed(3)+' pp  ('+(m.relative>0?'+':'')+m.relative.toFixed(1)+'%)'
@@ -412,8 +416,8 @@ async function review(result,token){
    if(innerWidth<=740)$('#stage').scrollIntoView()
  }catch{if(token===session)failure('Could not load both shapes. Please retry.')}
 }
-function finish(which){
- const {result,meshes}=comparison
+function finish(which:number|null){
+ const {result,meshes}=comparison!
  comparison=null
  $('#standard').hidden=false
  $('#review').hidden=$('#tags').hidden=true
@@ -434,16 +438,16 @@ function finish(which){
 $('#keep').onclick=()=>finish(1)
 $('#revert').onclick=()=>finish(0)
 $('#discard').onclick=()=>finish(null)
-$('#reopen').onclick=()=>{stop();review(profile,++session)}
+$('#reopen').onclick=()=>{stop();review(profile as ResultProfile,++session)}
 $('#save').onclick=()=>{
  try{
    if(localStorage.getItem(key)&&!confirm('Replace the saved fits in this browser?'))return
-   localStorage.setItem(key,JSON.stringify(comparison.result))
+   localStorage.setItem(key,JSON.stringify(comparison!.result))
    $('#save').textContent='Saved in this browser'
    storage()
  }catch{notify('Storage unavailable. Profile kept in this tab only.')}
 }
-$('#restore').onclick=()=>review(JSON.parse(localStorage.getItem(key)),++session)
+$('#restore').onclick=()=>review(JSON.parse(localStorage.getItem(key)!),++session)
 $('#remove').onclick=$('#forget').onclick=()=>{
  localStorage.removeItem(key)
  $('#save').textContent='Save both fits on device'
@@ -454,8 +458,8 @@ $('#remove').onclick=$('#forget').onclick=()=>{
 // Only the derived neutral mesh and calibration parameters may be saved.
 const meshSize=17821*3+12,fitKey='ghola.refined.1'
 const inspector=$('#inspectFit')
-const decodeFit=text=>new Float32Array(Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer)
-function encodeFit(mesh){
+const decodeFit=(text:string)=>new Float32Array(Uint8Array.from(atob(text),c=>c.charCodeAt(0)).buffer)
+function encodeFit(mesh:Packet){
  const bytes=new Uint8Array(mesh.buffer,mesh.byteOffset,meshSize*4)
  let text=''
  for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192))
@@ -477,7 +481,7 @@ $('#auto').onclick=()=>{
  dialog.showModal()
 }
 $('#autoBegin').onclick=()=>{$('#autoBegin').disabled=true;$('#begin').click()}
-function applyFit(data,f,settings){
+function applyFit(data:Packet,f:number,settings:Settings){
  previous=data
  lens=f
  ranges=settings.ranges
@@ -489,7 +493,7 @@ function applyFit(data,f,settings){
  viewer.set(previous)
  status('Identity fitted')
 }
-function neutralFit(mesh){
+function neutralFit(mesh:Packet){
  if(mesh.length!==meshSize||!mesh.every(Number.isFinite))throw Error('Invalid mesh')
  const data=new Float32Array(meshSize+27+17821*3)
  data.set(mesh)
@@ -498,6 +502,7 @@ function neutralFit(mesh){
 }
 $('#undoFit').onclick=()=>{
  stop()
+ if(!undo)return
  const old=undo
  undo=null
  applyFit(old.data,old.lens,old)
@@ -513,7 +518,7 @@ $('#saveFit').onclick=()=>{
 }
 $('#loadFit').onclick=()=>{
  try{
-   const saved=JSON.parse(localStorage.getItem(fitKey))
+   const saved=JSON.parse(localStorage.getItem(fitKey)!)
    const mesh=neutralFit(decodeFit(saved.mesh))
    if(!(saved.lens>=1&&saved.lens<=1.6))throw Error()
    stop()
@@ -527,10 +532,10 @@ $('#deleteFit').onclick=()=>{
    savedFit()
  }
 }
-let previewRender
-async function preview(result,images){
+let previewRender:Awaited<ReturnType<typeof projector>>
+async function preview(result:Review,images:Blob[]){
  const ticket=session
- const bitmaps=[]
+ const bitmaps:ImageBitmap[]=[]
  const canvases=[...inspector.querySelectorAll('canvas')]
  const angle=$('#checkAngle'),alpha=$('#previewAlpha')
  function clear(){
@@ -560,14 +565,14 @@ async function preview(result,images){
        const k=j?variant:0
        const wire=previewRender(k===2?candidate:previous,decodeFit(result.packets[i][k]),1,w,h)
        canvas.width=w*2;canvas.height=h*2
-       const ctx=canvas.getContext('2d')
+       const ctx=canvas.getContext('2d')!
        ctx.drawImage(img,0,0,w*2,h*2)
        ctx.globalAlpha=+alpha.value/100
        ctx.drawImage(wire,0,0)
      })
      $('#variant').textContent=labels[variant]
      $('#acceptFit').textContent=variant!==choice?'Show recommendation':choice===1?'Accept camera only':'Accept camera + shape'
-     ;[...rows.querySelectorAll('button')].forEach((btn,k)=>btn.setAttribute('aria-pressed',variant===k+1))
+     ;[...rows.querySelectorAll('button')].forEach((btn,k)=>btn.setAttribute('aria-pressed',String(variant===k+1)))
      $('#changes').textContent=labels[variant]+' vs original · '+means[variant].map((x,k)=>{
        const diff=x-means[0][k]
        return ['cheek','jaw','landmarks'][k]+' '+(diff>0?'+':'')+diff.toFixed(3)
@@ -606,7 +611,7 @@ async function preview(result,images){
      for(const value of means[k])tr.insertCell().textContent=value.toFixed(3)+'%'
    }
    angle.selectedIndex=0
-   alpha.value=62
+   alpha.value='62'
    angle.onchange=alpha.oninput=draw
    $('#discardFit').onclick=()=>inspector.close()
    $('#acceptFit').hidden=!choice

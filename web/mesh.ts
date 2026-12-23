@@ -1,8 +1,11 @@
+import type {Packet} from './dom.js'
 import {makeRenderer} from './renderer.js'
 import * as T from '/three.js'
 
 import {makeContact} from './contact.js'
-export async function createViewer(root) {
+export async function createViewer(root:HTMLElement,pilot=false){
+  const scope=root.getRootNode() as Document|ShadowRoot
+  const control=(id:string)=>scope.querySelector<HTMLInputElement>(id)!
   const topo = await (await fetch('/topology.json')).json()
   const count=topo.colors.length, size=count*3
   const contact=makeContact(await (await fetch('/next/contact.json')).json(),count)
@@ -15,7 +18,7 @@ export async function createViewer(root) {
   geometry.setAttribute('position',coord)
   // Keep the eyes, teeth, gums and tongue solid. Both materials share the
   // animated positions and normals, including in the two comparison views.
-  const solid=[],skin=[]
+  const solid:number[]=[],skin:number[]=[]
   for(let i=0;i<topo.tri.length;i+=3){
     const a=topo.tri[i],b=topo.tri[i+1],c=topo.tri[i+2]
     const inside=[a,b,c].every(index=>topo.colors[index]>=8)
@@ -24,9 +27,9 @@ export async function createViewer(root) {
   geometry.setIndex(solid.concat(skin))
   geometry.addGroup(0,solid.length,0)
   geometry.addGroup(solid.length,skin.length,1)
-  const palette={7:0x081e38,8:0x4d2845,9:0x54344a,10:0xfafafa,13:0xf9ffff,20:0x17425e,21:0x030e22}
+  const palette:Record<number,number>={7:0x081e38,8:0x4d2845,9:0x54344a,10:0xfafafa,13:0xf9ffff,20:0x17425e,21:0x030e22}
   const colors=new Float32Array(size)
-  topo.colors.forEach((id,i)=>{
+  topo.colors.forEach((id:number,i:number)=>{
     const c=new T.Color(palette[id]??0x40beed)
     c.multiplyScalar(id===10?.69+.25*topo.ao[i]:.035+.965*Math.pow(topo.ao[i],1.8)).toArray(colors,3*i)
   })
@@ -60,7 +63,7 @@ export async function createViewer(root) {
   glints.frustumCulled=false
   group.add(surface,grid,glints)
   scene.add(new T.HemisphereLight(0xcde9ff,0x8aaacc,.93))
-  function sun(x,y,z,color,power){
+  function sun(x:number,y:number,z:number,color:number,power:number){
     const light=new T.DirectionalLight(color,power)
     light.position.set(x,y,z)
     scene.add(light)
@@ -69,20 +72,20 @@ export async function createViewer(root) {
   sun(-4,1,-3,0xa6ecff,2.6)
   sun(1,0,-3,0xeaffff,2)
   sun(-1,-3,4,0xd8eeff,.55)
-  let zoom=1,yaw=0,pitch=0,base,joints,rest,current,target,strength=1,dirty=true,pair
-  const angle=document.querySelector('#angle')
-  function orient(y,p=pitch){
+  let zoom=1,yaw=0,pitch=0,base:Packet,joints:T.Vector3[],rest:Packet,current:Packet,target:Packet,strength=1,dirty=true,pair:Packet[]|null
+  const angle=control('#angle')
+  function orient(y:number,p=pitch){
     yaw=T.MathUtils.euclideanModulo(y+180,360)-180
     if(y===180)yaw=180
     pitch=T.MathUtils.clamp(p,-75,75)
     group.rotation.set(pitch*Math.PI/180,yaw*Math.PI/180,0,'YXZ')
-    angle.value=Math.round(yaw)
-    document.querySelector('#degrees').value=Math.round(yaw)+'°'
+    angle.value=String(Math.round(yaw))
+    control('#degrees').value=Math.round(yaw)+'°'
     dirty=true
   }
   function resize(){
     const w=root.clientWidth,h=root.clientHeight,aspect=w/h/(pair?2:1)
-    const margin=innerWidth<=740?124:Math.min(210,Math.max(164,h*.235))
+    const margin=pilot?h*.10:innerWidth<=740?124:Math.min(210,Math.max(164,h*.235))
     const height=Math.max(.34*h/Math.max(1,h-margin-(pair?75:0)),.29/aspect)/zoom
     const cy=(zoom>1?.055*(1-1/zoom):0)
     // Portrait perspective, off-axis to frame the bust without tilting the face.
@@ -90,13 +93,13 @@ export async function createViewer(root) {
     camera.aspect=aspect
     camera.setViewOffset(aspect,1,0,(.067-cy)/height,aspect,1)
     camera.updateProjectionMatrix()
-    renderer.setSize(w,h)
+    if(w&&h)renderer.setSize(w,h)
     dirty=true
   }
   renderer.domElement.addEventListener('webglcontextrestored',resize)
   new ResizeObserver(resize).observe(root)
   angle.oninput=()=>orient(+angle.value)
-  let prev
+  let prev:PointerEvent|null
   root.onpointerdown=e=>{root.setPointerCapture(e.pointerId);prev=e}
   root.onpointermove=e=>{
     if(!prev)return
@@ -104,21 +107,21 @@ export async function createViewer(root) {
     prev=e
   }
   root.onlostpointercapture=()=>prev=null
-  function magnify(k){zoom=T.MathUtils.clamp(zoom*k,.65,3.5);resize()}
+  function magnify(k:number){zoom=T.MathUtils.clamp(zoom*k,.65,3.5);resize()}
   root.onwheel=e=>{e.preventDefault();magnify(Math.exp(-e.deltaY*.001))}
-  document.querySelector('#in').onclick=()=>magnify(1.2)
-  document.querySelector('#out').onclick=()=>magnify(1/1.2)
-  document.querySelector('#reset').onclick=root.ondblclick=()=>{zoom=1;orient(0,0);resize()}
-  document.querySelector('#wire').onclick=e=>{
+  control('#in').onclick=()=>magnify(1.2)
+  control('#out').onclick=()=>magnify(1/1.2)
+  control('#reset').onclick=root.ondblclick=()=>{zoom=1;orient(0,0);resize()}
+  control('#wire').onclick=e=>{
     grid.visible=!grid.visible
-    const label=e.currentTarget.querySelector('span')||e.currentTarget
+    const label=control("#wire").querySelector('span')||control("#wire")
     label.textContent=grid.visible?'Wireframe on':'Wireframe off'
-    e.currentTarget.setAttribute('aria-pressed',grid.visible)
+    control("#wire").setAttribute('aria-pressed',String(grid.visible))
     dirty=true
   }
-  const toggle=document.querySelector('#transparent')
-  const panel=document.querySelector('#opacityPanel')
-  const slider=document.querySelector('#opacity')
+  const toggle=control('#transparent')
+  const panel=control('#opacityPanel')
+  const slider=control('#opacity')
   function transparency(){
     const fade=panel.hidden?0:Number(slider.value)/100
     outer.opacity=1-fade
@@ -127,7 +130,7 @@ export async function createViewer(root) {
     outer.needsUpdate=true
     grid.material.opacity=.56*(1-.75*fade)
     grid.renderOrder=fade>0?1:0
-    document.querySelector('#opacityValue').value=slider.value+'%'
+    control('#opacityValue').value=slider.value+'%'
     dirty=true
   }
   toggle.onclick=()=>{
@@ -204,14 +207,14 @@ export async function createViewer(root) {
   }
   draw()
   return {
-    compare(values){
+    compare(values:Packet[]|null){
       steps=0
       pair=values
       if(!pair)deform()
       zoom=1
       resize()
     },
-    set(data){
+    set(data:Packet){
       base=data.slice(0,size)
       joints=[0,1,2,3].map(i=>new T.Vector3().fromArray(data,size+3*i))
       target=rest=data.slice(size+12)
@@ -219,11 +222,12 @@ export async function createViewer(root) {
       steps=0
       deform()
     },
-    pose(frame,slow=false){
+    sample(frame:Packet){target=frame;current.set(frame);steps=0;deform()},
+    pose(frame?:Packet|null,slow=false){
       if(!current)return
       target=frame??rest
       // Bring the lower face and teeth through abrupt closures together.
-      if(frame?.gap<.014){
+      if((frame?.gap??Infinity)<.014){
         for(let i=0;i<count;i++){
           const a=.9*T.MathUtils.clamp((.272-base[3*i+1])/.025,0,1)
           for(let j=27+i*3;j<30+i*3;j++)current[j]+=a*(target[j]-current[j])
@@ -232,6 +236,6 @@ export async function createViewer(root) {
       smoothing=slow?.14:.4
       steps=slow?30:10
     },
-    amount(k){strength=k;if(base)deform()}
+    amount(k:number){strength=k;if(base)deform()}
   }
 }
