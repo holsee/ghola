@@ -116,4 +116,6 @@ with (out/'crap.csv').open('w',newline='') as f:
 for ext in ['rs','ts']:
     group=[r for r in rows if r[0].endswith(ext)]
     print(ext,len(group),'functions, missing points',sum(not r[5] for r in group),'at least 12',sum(r[-1]>=12 for r in group),'max',group[0])
-sys.exit(int(any(r[-1]>=12 or not r[5] for r in rows)))
+failed=[r for r in rows if r[-1]>=12 or not r[5]]
+for r in failed:print('FAILED',*r)
+sys.exit(int(bool(failed)))

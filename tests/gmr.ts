@@ -3,7 +3,7 @@
 //   --save <file>      keep the packets
 //   --compare <file>   report the largest differences from kept packets
 import assert from 'node:assert/strict'
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 const base = 'http://127.0.0.1:' + (process.env.GHOLA_PORT || '18658')
 const LIMIT = 150
 function option(name: string) {
@@ -33,6 +33,10 @@ async function frame(path: string) {
   const native = stages.reduce((sum, [, ms]) => sum + ms, 0)
   return { packet, stages: [...stages, ['transport', total - native], ['total', total]] as const }
 }
+function save(packets: Float32Array[], file: string) {
+  writeFileSync(file, '')
+  for (const packet of packets) appendFileSync(file, new Uint8Array(packet.buffer))
+}
 function compare(packets: Float32Array[], file: string) {
   const reference = new Float32Array(Uint8Array.from(readFileSync(file)).buffer)
   const error = [0, 0]
@@ -55,8 +59,7 @@ async function run() {
     console.log(name.padEnd(10), 'first/p50/p95 ms', ...summary.map((v) => v.toFixed(1)))
   })
   const packets = rows.map((row) => row.packet)
-  if (option('save'))
-    writeFileSync(option('save'), Buffer.concat(packets.map((p) => new Uint8Array(p.buffer))))
+  if (option('save')) save(packets, option('save'))
   if (option('compare')) compare(packets, option('compare'))
   if (process.env.GHOLA_GMR === 'cpu')
     return console.log('SKIPPED the graphics card and speed checks, because GHOLA_GMR=cpu')
