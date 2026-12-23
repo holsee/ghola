@@ -1,6 +1,6 @@
 """Development coverage only. Setup and the application run without Python."""
 from pathlib import Path
-import os,time,subprocess as sp,tempfile,json
+import os, time, subprocess as sp, shutil, struct
 from urllib.request import urlopen,Request
 
 os.environ['GHOLA_PORT']='19660'
@@ -8,7 +8,6 @@ os.environ['PATH']=str(Path('target/runtime').resolve())+os.pathsep+os.environ['
 def node(script):
     sp.run(['node','--experimental-strip-types',script],check=True)
 def compile_service():
-    import shutil
     root=Path('target')/os.getenv('CARGO_BUILD_TARGET','')/'release'
     for name,flags in [('checks',['--test']),('covered',[])]:
         sp.check_call(['cargo','rustc','--release','--bin','studio','--features','native','--',*flags,'-C','instrument-coverage','--emit=link,obj=target/'+name+'.o','-Ccodegen-units=1'])
@@ -37,7 +36,6 @@ def gate():
             else:raise TimeoutError('Service did not start')
             node('tests/browser.ts')
             node('tests/features.ts')
-            import struct
             folder_smoke=Path('target/smoke')
             folder_smoke.mkdir(exist_ok=True)
             jpg=Path('fixtures/0.jpg').read_bytes()
@@ -48,6 +46,7 @@ def gate():
             node('tests/player.ts')
         finally:
             server.communicate(b'quit\n',timeout=10)
+            if server.returncode: raise RuntimeError('Studio failed during shutdown')
         node('tests/replay.ts')
         sp.run(['npm.cmd','run','probe'])
         sp.run([os.sys.executable,'-m','tests.gate'],check=True)

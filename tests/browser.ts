@@ -30,7 +30,7 @@ async function cover() {
         await img.decode()
         canvas.width = 384
         canvas.height = 480
-        const stream = canvas.captureStream(20)
+        const stream = (window.mock = canvas.captureStream(20))
         const timer = setInterval(() => {
           if (!stream.active) clearInterval(timer)
           canvas.getContext('2d')!.drawImage(img, 0, 0)
@@ -46,6 +46,18 @@ async function cover() {
     await page.route('**/fixture/0.jpg', (route) => route.fulfill({ path: 'fixtures/0.jpg' }))
     await page.goto('http://127.0.0.1:' + (process.env.GHOLA_PORT || '18658'))
     await page.click('#samples button:nth-child(2)')
+    await page.locator('#angle').press('ArrowRight')
+    await page.click('#in')
+    await page.click('#out')
+    const box = (await page.locator('#viewer').boundingBox())!
+    const x = box.x + box.width / 2,
+      y = box.y + box.height / 2
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 60, y + 15)
+    await page.mouse.up()
+    await page.mouse.wheel(0, 120)
+    await page.click('#reset')
     await page.click('#transparent')
     await page.click('#transparent')
     await page.click('#wire')
@@ -55,12 +67,16 @@ async function cover() {
     await page.click('#play')
     await page.click('#pilot')
     await page.click('#toggle:enabled')
+    await page.locator('#seek').press('ArrowRight')
+    await page.click('#restart')
     await page.click('#exit')
     await page.click('#precision')
     await page.click('#demo')
     await page.click('#save')
     await page.click('#keep')
-    await page.setInputFiles('#file', 'public/image_02.jpg')
+    const choose = page.waitForEvent('filechooser')
+    await page.click('#photo')
+    await (await choose).setFiles('public/image_02.jpg')
     await page.waitForFunction(() => document.querySelector('#mode')?.textContent === 'My photo')
     await page.click('#camera')
     await page.waitForFunction(() =>
@@ -73,7 +89,10 @@ async function cover() {
     await page.locator('#amount').press('ArrowLeft')
     await page.click('#fit')
     await page.waitForFunction(() => document.querySelector('#mode')?.textContent === 'Camera fit')
-    await page.click('#camera')
+    const disconnect = () =>
+      page.evaluate(() => window.mock.getVideoTracks()[0].dispatchEvent(new Event('ended')))
+    await disconnect()
+    await page.waitForSelector('#fit', { state: 'hidden' })
     // Isolate the optional-expression protocol from optimizer timing.
     await page.routeWebSocket('**/guide', (socket) => {
       socket.onMessage((message) => {
@@ -85,6 +104,8 @@ async function cover() {
     await page.click('#begin')
     await page.click('#skip')
     await page.waitForFunction(() => document.querySelector('progress')?.value === 8)
+    await disconnect()
+    await page.waitForSelector('#retry')
     await page.click('#cancel')
     await page.evaluate(async () => {
       const path = '/generated/mesh.js'

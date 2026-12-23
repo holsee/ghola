@@ -22,7 +22,6 @@ def native():
     tools = Path(cmd('rustc','--print','sysroot'))/'lib/rustlib'/host/'bin'
     target = os.getenv('CARGO_BUILD_TARGET',host)
     env = dict(os.environ,PATH=str(Path('target/runtime').resolve())+os.pathsep+os.environ['PATH'])
-    traces = [out/'checks.profraw',out/'prepare.profraw',out/'studio.profraw']
     for src, name, flags in [('src/lib.rs','units',['--test']),('src/bin/inference.rs','infer',[])]:
         exe=out/(name+'.exe')
         sp.check_call(['rustc','--edition=2021','--target',target,'-C','instrument-coverage','--emit=link,obj',src,'-o',exe,*flags])
@@ -31,25 +30,29 @@ def native():
             trace.unlink(missing_ok=True)
             sp.run([exe,*([mode] if side else [])],stdout=sp.PIPE,input=bytes(side*side*3),check=True,
                    env=dict(env,LLVM_PROFILE_FILE=str(trace)))
-            traces.append(trace)
-    sp.check_call([tools/'llvm-profdata','merge','-sparse',*traces,'-o',out/'test.profdata'])
-    report=cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o','-object',out/'covered.o','-object',out/'checks.o',
-               '-instr-profile=target/test.profdata','-format=lcov')
+    # Function hashes differ between optimized service and test builds.
+    # Export each object with only its own profiles. Merge by source location.
+    lines=defaultdict(bool)
+    regions=defaultdict(bool)
+    for binary,labels in [('units',['unit']),('infer',['gmr','glr']),('covered',['prepare','studio']),('checks',['checks'])]:
+        merged=out/(binary+'.profdata')
+        traces=[out/(label+'.profraw') for label in labels]
+        sp.check_call([tools/'llvm-profdata','merge','-sparse',*traces,'-o',merged])
+        args=[tools/'llvm-cov','export',out/(binary+'.o'),'-instr-profile='+str(merged)]
+        report=cmd(*args,'-format=lcov')
+        for row in report.splitlines():
+            if row.startswith('SF:'): file=Path(row[3:]).resolve()
+            if row.startswith('DA:'):
+                line,count=map(int,row[3:].split(',')[:2])
+                lines[file,line]|=count>0
+        # Source columns separate nested closures that share their only line.
+        for fn in json.loads(cmd(*args))['data'][0]['functions']:
+            files=[Path(name).resolve() for name in fn['filenames']]
+            for line,col,_,_,count,index,_,kind in fn['regions']:
+                if kind==0:regions[files[index],line,col-1]|=count>0
     hits=defaultdict(list)
-    for row in report.splitlines():
-        if row.startswith('SF:'): file=Path(row[3:]).resolve()
-        if row.startswith('DA:'):
-            line,count=map(int,row[3:].split(',')[:2])
-            hits[file].append((line,None,count>0))
-    # LLVM line records cannot separate nested closures sharing a line.
-    # Use source-column region counts only for functions without distinct lines.
-    detail=json.loads(cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o',
-                          '-object',out/'covered.o','-object',out/'checks.o','-instr-profile=target/test.profdata'))
-    for fn in detail['data'][0]['functions']:
-        for line,col,_,_,count,index,_,kind in fn['regions']:
-            if kind==0:
-                source=Path(fn['filenames'][index]).resolve()
-                entries[source].append((line,col-1,count>0))
+    for (path,line),hit in lines.items():hits[path].append((line,None,hit))
+    for (path,line,col),hit in regions.items():entries[path].append((line,col,hit))
     return hits
 
 
