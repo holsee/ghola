@@ -22,7 +22,7 @@ def native():
     tools = Path(cmd('rustc','--print','sysroot'))/'lib/rustlib'/host/'bin'
     target = os.getenv('CARGO_BUILD_TARGET',host)
     env = dict(os.environ,PATH=str(Path('target/runtime').resolve())+os.pathsep+os.environ['PATH'])
-    traces = [out/'prepare.profraw',out/'studio.profraw']
+    traces = [out/'checks.profraw',out/'prepare.profraw',out/'studio.profraw']
     for src, name, flags in [('src/lib.rs','units',['--test']),('src/bin/inference.rs','infer',[])]:
         exe=out/(name+'.exe')
         sp.check_call(['rustc','--edition=2021','--target',target,'-C','instrument-coverage','--emit=link,obj',src,'-o',exe,*flags])
@@ -33,7 +33,7 @@ def native():
                    env=dict(env,LLVM_PROFILE_FILE=str(trace)))
             traces.append(trace)
     sp.check_call([tools/'llvm-profdata','merge','-sparse',*traces,'-o',out/'test.profdata'])
-    report=cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o','-object',out/'covered.o',
+    report=cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o','-object',out/'covered.o','-object',out/'checks.o',
                '-instr-profile=target/test.profdata','-format=lcov')
     hits=defaultdict(list)
     for row in report.splitlines():
@@ -44,7 +44,7 @@ def native():
     # LLVM line records cannot separate nested closures sharing a line.
     # Use source-column region counts only for functions without distinct lines.
     detail=json.loads(cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o',
-                          '-object',out/'covered.o','-instr-profile=target/test.profdata'))
+                          '-object',out/'covered.o','-object',out/'checks.o','-instr-profile=target/test.profdata'))
     for fn in detail['data'][0]['functions']:
         for line,col,_,_,count,index,_,kind in fn['regions']:
             if kind==0:

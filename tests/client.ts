@@ -59,6 +59,8 @@ async function profile(i: number) {
   const packet = await fast(blob, [], undefined, stages)
   const end = performance.now()
   const bitmap = await createImageBitmap(blob)
+  if (surface.width !== bitmap.width) surface.width = bitmap.width
+  if (surface.height !== bitmap.height) surface.height = bitmap.height
   const start = performance.now()
   surface.getContext('2d')!.drawImage(bitmap, 0, 0)
   const direct = await fast(surface, [], undefined, stages)

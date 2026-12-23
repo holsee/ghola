@@ -3,6 +3,21 @@ use std::ffi::c_void;
 type Handle = *mut c_void;
 #[link(name = "libturbojpeg", kind = "raw-dylib")]
 extern "C" {
+    fn tjInitCompress() -> Handle;
+    fn tjCompress2(
+        h: Handle,
+        src: *const u8,
+        w: i32,
+        pitch: i32,
+        height: i32,
+        format: i32,
+        out: *mut *mut u8,
+        n: *mut u32,
+        sub: i32,
+        quality: i32,
+        flags: i32,
+    ) -> i32;
+    fn tjFree(buffer: *mut u8);
     fn tjInitDecompress() -> Handle;
     fn tjDestroy(h: Handle) -> i32;
     fn tjDecompressHeader3(
@@ -26,8 +41,8 @@ extern "C" {
         flags: i32,
     ) -> i32;
 }
-struct Decoder(Handle);
-impl Drop for Decoder {
+struct Codec(Handle);
+impl Drop for Codec {
     fn drop(&mut self) {
         unsafe {
             tjDestroy(self.0);
@@ -38,7 +53,7 @@ impl Frame {
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         // Native decoder writes exactly w*h RGB triples, with zero pitch meaning packed.
         unsafe {
-            let decoder = Decoder(tjInitDecompress());
+            let decoder = Codec(tjInitDecompress());
             if decoder.0.is_null() {
                 return Err("JPEG decoder unavailable");
             }
@@ -77,5 +92,41 @@ impl Frame {
                 rgb,
             })
         }
+    }
+}
+
+pub fn pilot_jpeg(bgr: &[u8]) -> Result<Vec<u8>> {
+    assert_eq!(bgr.len(), 640 * 360 * 3);
+    let mut out = std::ptr::null_mut();
+    let mut len = 0;
+    // BGR, 4:2:0, quality 94, accurate DCT. TurboJPEG owns the output.
+    unsafe {
+        let h = Codec(tjInitCompress());
+        if h.0.is_null() {
+            return Err("JPEG encoder unavailable");
+        }
+        let status = tjCompress2(
+            h.0,
+            bgr.as_ptr(),
+            640,
+            0,
+            360,
+            1,
+            &mut out,
+            &mut len,
+            2,
+            94,
+            4096,
+        );
+        if out.is_null() {
+            return Err("JPEG allocation failed");
+        }
+        let result = if status == 0 {
+            Ok(std::slice::from_raw_parts(out, len as usize).to_vec())
+        } else {
+            Err("JPEG compression failed")
+        };
+        tjFree(out);
+        result
     }
 }

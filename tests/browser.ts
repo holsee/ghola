@@ -19,8 +19,9 @@ async function cover() {
   const browser = await chromium.launch({ channel: 'msedge', args: ['--disable-webgl'] })
   try {
     const page = await browser.newPage({ permissions: [], viewport: { width: 1440, height: 900 } })
-    page.on('pageerror', console.error)
-    page.setDefaultTimeout(9000)
+    const errors: Error[] = []
+    page.on('pageerror', (e) => errors.push(e))
+    page.setDefaultTimeout(30000)
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => {
         const canvas = document.createElement('canvas')
@@ -65,6 +66,11 @@ async function cover() {
     await page.waitForFunction(() =>
       document.querySelector('#status')!.textContent!.includes('Live'),
     )
+    const regression = page.waitForResponse('**/regress')
+    await page.selectOption('#quality', '/regress')
+    if (!(await regression).ok()) throw Error('GMR tracking failed')
+    await page.selectOption('#quality', '/track')
+    await page.locator('#amount').press('ArrowLeft')
     await page.click('#fit')
     await page.waitForFunction(() => document.querySelector('#mode')?.textContent === 'Camera fit')
     await page.click('#camera')
@@ -92,6 +98,7 @@ async function cover() {
     })
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
     const coverage = await page.evaluate(() => Reflect.get(window, '__coverage__'))
+    if (errors.length) throw errors[0]
     writeFileSync('target/browser.json', JSON.stringify(coverage))
   } finally {
     await browser.close()

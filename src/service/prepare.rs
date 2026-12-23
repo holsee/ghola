@@ -232,16 +232,26 @@ fn topology(m: &Model, q: &[usize]) -> Value {
     json!({"tri":tri,"edge":edge,"cornea":cornea,"colors":colors,"ao":ao,"weights":weights})
 }
 fn synthetic(e: &Engine, reader: &mut impl Read) -> Result<Vec<f32>> {
-    let mut rgb = vec![0; 640 * 360 * 3];
+    let mut frame = vec![0u8; 1280 * 720 * 3];
     reader
-        .read_exact(&mut rgb)
+        .read_exact(&mut frame)
         .map_err(|_| "Missing pilot frame")?;
-    let mut bytes = vec![];
-    let mut encoder = jpeg_encoder::Encoder::new(&mut bytes, 94);
-    encoder.set_sampling_factor(jpeg_encoder::SamplingFactor::F_2_2);
-    encoder
-        .encode(&rgb, 640, 360, jpeg_encoder::ColorType::Rgb)
-        .map_err(|_| "JPEG encoding failed")?;
+    let mut small = vec![0; 640 * 360 * 3];
+    // Match INTER_AREA on a 2:1 downscale after YUV to BGR conversion.
+    for (src, dst) in frame
+        .chunks_exact(1280 * 6)
+        .zip(small.chunks_exact_mut(640 * 3))
+    {
+        for (j, value) in dst.iter_mut().enumerate() {
+            let i = j / 3 * 6 + j % 3;
+            let sum = u16::from(src[i])
+                + u16::from(src[i + 3])
+                + u16::from(src[i + 3840])
+                + u16::from(src[i + 3843]);
+            *value = ((sum + 2) / 4) as u8;
+        }
+    }
+    let bytes = jpeg::pilot_jpeg(&small)?;
     let face = e.detect(&Frame::decode(&bytes)?, false)?;
     let mut packet = e.model.fast(&face, &Value::Null);
     packet.push(face.gap() as f32);
@@ -260,13 +270,13 @@ fn pilot(e: &mut Engine) -> Result<()> {
             "-i",
             "public/pilot.mp4",
             "-vf",
-            "scale=640:360:flags=area:in_color_matrix=bt601",
+            "scale=in_color_matrix=bt709",
             "-frames:v",
             "241",
             "-f",
             "rawvideo",
             "-pix_fmt",
-            "rgb24",
+            "bgr24",
             "-",
         ])
         .stdout(Stdio::piped())

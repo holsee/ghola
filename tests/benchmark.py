@@ -7,7 +7,7 @@ import sys,os
 dest=Path('target/reference')
 dest.mkdir(exist_ok=True)
 for name in sp.check_output(['git','ls-tree','--name-only','acbe013'],text=True).splitlines():
-    if name.endswith('.py') and not name.startswith('test'):
+    if name in {'auto_fit.py','guidance.py','native.py','observations.py','precision.py','predict.py','projection.py','refine.py','server.py','metrics.py'}:
         (dest/name).write_bytes(sp.check_output(['git','show','acbe013:'+name]))
 sys.path.insert(0,str(dest.resolve()))
 os.environ['GHOLA_REFERENCE']='1'
@@ -39,6 +39,7 @@ with Path('target/inputs.bin').open('wb') as dest:
         eyes=np.stack([eye,eye])
         start=perf_counter()
         expected.append(s.motion(expr,pose,eyes))
+        packet=expected[-1].tobytes()
         end=perf_counter()
         live.append([(end-t)*1000,(t1-t)*1000,(t2-t1)*1000,(end-t2)*1000])
         np.append(expected[-1],gap).astype('<f4').tofile('target/frames/%s.bin'%i)
@@ -50,3 +51,16 @@ sp.run(['node','--experimental-strip-types','tests/replay.ts','--reference'],che
 actual=np.fromfile('target/outputs.bin','<f4').reshape(241,-1)
 print('Maximum packet error',np.max(abs(actual-expected)))
 np.testing.assert_allclose(actual,expected,atol=1e-6)
+cached=np.fromfile('public/motion.bin','<f4').reshape(241,-1)
+reference=np.vstack([np.fromfile('target/frames/%s.bin'%i,'<f4') for i in range(241)])
+print('Prepared motion max error',np.max(abs(cached-reference)))
+np.testing.assert_allclose(cached,reference,atol=1e-6)
+# Also time the complete original entry point including dispatch and packet serialization.
+process_times=[]
+for i in range(241):
+    jpeg=Path('target/frames/%s.jpg'%i).read_bytes()
+    start=perf_counter()
+    packet,gap=s.process(jpeg,'/track')
+    process_times.append((perf_counter()-start)*1000)
+    np.testing.assert_allclose(np.frombuffer(packet,'<f4'),reference[i,:-1],atol=1e-6)
+print('Original process() ms p50/p95',np.percentile(process_times,[50,95]))

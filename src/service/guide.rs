@@ -63,9 +63,12 @@ fn neutral(face: &Face) -> Result<()> {
     }
     Ok(())
 }
-fn distinct(frames: &[View], target: [f64; 4], [yaw, pitch]: [f64; 2]) -> Result<()> {
-    for f in frames {
-        let [a, b] = f.angles;
+fn distinct(
+    frames: impl Iterator<Item = [f64; 2]>,
+    target: [f64; 4],
+    [yaw, pitch]: [f64; 2],
+) -> Result<()> {
+    for [a, b] in frames {
         if (yaw - a).hypot(pitch - b) >= 7. {
             continue;
         }
@@ -261,7 +264,11 @@ impl Session {
             return Ok(());
         }
         neutral(&face)?;
-        distinct(&self.frames, POSES[self.step()], angles)?;
+        distinct(
+            self.frames.iter().map(|v| v.angles),
+            POSES[self.step()],
+            angles,
+        )?;
         let fraction = self.hold.progress(angles, Instant::now());
         if fraction < 1. {
             info["hold"] = json!((fraction * 100.).round().min(99.));
@@ -291,5 +298,50 @@ impl Session {
         let mut result = geometry::precision(m, &self.frames)?;
         result["ranges"] = json!(self.ranges);
         Ok(result)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn pose_boundaries() {
+        for target @ [x, y, w, h] in POSES {
+            for point in [[x, y], [x + w, y + h], [x - w, y - h]] {
+                assert_eq!(direction(target, point), None)
+            }
+            for point in [
+                [x + w + 0.01, y],
+                [x - w - 0.01, y],
+                [x, y + h + 0.01],
+                [x, y - h - 0.01],
+            ] {
+                assert!(direction(target, point).is_some())
+            }
+        }
+    }
+    #[test]
+    fn repeated_views() {
+        for (i, word) in [(1, "left"), (2, "right"), (3, "Lift"), (4, "Lower")] {
+            let err = distinct(std::iter::once([0., 0.]), POSES[i], [1., 2.]).unwrap_err();
+            assert!(err.contains(word));
+        }
+    }
+    #[test]
+    fn stability() {
+        let start = Instant::now();
+        let mut hold = Hold::default();
+        for i in 0..5 {
+            let p = hold.progress([0., 0.], start + std::time::Duration::from_millis(i * 200));
+            assert_eq!(p >= 1., i == 4)
+        }
+        assert!(hold.progress([7., 0.], start + std::time::Duration::from_secs(1)) < 0.2);
+        assert!(hold.progress([7., 0.], start + std::time::Duration::from_secs(3)) < 0.2);
+    }
+    #[test]
+    fn optional_expression() {
+        let mut s = Session::default();
+        assert_eq!(s.skip()["step"], 1);
+        assert!(gain(0, &[0.; 52], &[0.; 52], &mut json!({})).is_err());
     }
 }
