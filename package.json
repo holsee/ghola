@@ -1,16 +1,26 @@
 {
   "devDependencies": {
+    "@babel/core": "^7.29.21",
+    "@babel/preset-typescript": "^7.29.17",
     "@litertjs/core": "^2.6.0",
+    "@types/babel__core": "^7.20.5",
     "@types/node": "^22.20.8",
     "@types/three": "^0.188.0",
+    "babel-plugin-istanbul": "^8.0.0",
+    "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "5.9"
   },
   "private": true,
   "scripts": {
-    "build": "cargo build --release --target wasm32-unknown-unknown && tsc && tsx assets.ts",
-    "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && tsx probe.ts"
+    "build": "cargo build --release --target wasm32-unknown-unknown && tsc -p tools.json && tsc && tsx assets.ts",
+    "gate": ".venv\\Scripts\\python.exe -m tests.run gate",
+    "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && node --experimental-strip-types probe.ts"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0"
   }
 }

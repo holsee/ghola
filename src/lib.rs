@@ -1,3 +1,4 @@
+mod fast;
 use std::cell::RefCell;
 const N: usize = 17821 * 3;
 const REST: usize = N + 12;
@@ -29,17 +30,19 @@ pub fn camera_pose(rot: &[f32], pose: &mut [f32]) {
 }
 
 thread_local! {
-    static BUFFER: RefCell<Vec<f32>> = RefCell::new(vec![0.; MODEL+INPUT+PACKET]);
+    static BUFFER: RefCell<Vec<f32>> = RefCell::new(vec![0.; MODEL+INPUT+PACKET+fast::CHANNELS*EX]);
 }
 #[no_mangle]
 pub extern "C" fn buffer() -> *mut f32 {
+    SYSTEM.with_borrow(|_| ());
     BUFFER.with_borrow_mut(|b| b.as_mut_ptr())
 }
 #[no_mangle]
 pub extern "C" fn compute(full: bool) {
     BUFFER.with_borrow_mut(|b| {
         let (model, tail) = b.split_at_mut(MODEL);
-        let (input, packet) = tail.split_at_mut(INPUT);
+        let (input, output) = tail.split_at_mut(INPUT);
+        let packet = &mut output[..PACKET];
         let (rest, motion) = packet.split_at_mut(REST);
         let (pose, delta) = motion.split_at_mut(27);
         let (identity, tail) = input.split_at(ID);
@@ -81,4 +84,63 @@ mod tests {
         assert_eq!(pose[..9], [0., 1., 0., 1., 0., 0., 0., 0., -1.]);
         assert_eq!(pose[26], 7.);
     }
+}
+
+thread_local! {
+ static SYSTEM:RefCell<Vec<f64>>=RefCell::new(vec![0.;fast::SIZE]);
+}
+#[no_mangle]
+pub extern "C" fn observe() {
+    SYSTEM.with_borrow_mut(|system| {
+        BUFFER.with_borrow(|b| fast::accumulate(system, &b[MODEL..MODEL + INPUT]))
+    });
+}
+#[no_mangle]
+pub extern "C" fn train() {
+    SYSTEM.with_borrow_mut(|system| {
+        BUFFER.with_borrow_mut(|b| fast::solve(system, &mut b[MODEL + INPUT + PACKET..]))
+    });
+}
+#[no_mangle]
+pub extern "C" fn track() {
+    BUFFER.with_borrow_mut(|b| {
+        let (body, map) = b.split_at_mut(MODEL + INPUT + PACKET);
+        fast::predict(&mut body[MODEL..MODEL + INPUT], map);
+    });
+    compute(false);
+}
+
+#[test]
+fn full_and_motion_packets() {
+    assert!(!buffer().is_null());
+    BUFFER.with_borrow_mut(|b| {
+        b[0] = 2.;
+        b[REST] = 3.;
+        b[MODEL] = 4.;
+        b[REST * (ID + 1)] = 0.5;
+        b[MODEL + ID] = 2.;
+    });
+    compute(true);
+    BUFFER.with_borrow(|b| {
+        assert_eq!(b[MODEL + INPUT], 14.);
+        assert_eq!(b[MODEL + INPUT + REST + 27], 1.);
+    });
+    BUFFER.with_borrow_mut(|b| {
+        b[MODEL..MODEL + INPUT].fill(0.);
+        b[MODEL + 2] = 1.;
+        b[MODEL + fast::CHANNELS] = 1.45;
+    });
+    observe();
+    train();
+    BUFFER.with_borrow_mut(|b| {
+        b[MODEL + fast::CHANNELS] = 0.;
+        b[MODEL + ID + EX + 9] = 0.75;
+    });
+    track();
+    BUFFER.with_borrow(|b| {
+        let motion = &b[MODEL + INPUT + REST..];
+        assert_eq!(motion[0], 0.75);
+        assert_eq!(motion[9], 1.);
+        assert!((motion[27] - 0.5).abs() < 1e-6);
+    });
 }

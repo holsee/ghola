@@ -1,9 +1,9 @@
-export type Packet=Float32Array<ArrayBuffer>&{gap?:number,baseline?:number,opening?:number}
-type Controls={
-  video:HTMLVideoElement
-  progress:HTMLProgressElement
-  '.backdrop':HTMLImageElement
-  '#percent':HTMLOutputElement
+export type Packet = Float32Array<ArrayBuffer> & { gap?: number; baseline?: number; opening?: number }
+type Controls = {
+  video: HTMLVideoElement
+  progress: HTMLProgressElement
+  '.backdrop': HTMLImageElement
+  '#percent': HTMLOutputElement
   '#source': HTMLElementTagNameMap['img']
   '#pilot': HTMLElementTagNameMap['button']
   '#file': HTMLElementTagNameMap['input']
@@ -54,10 +54,10 @@ type Controls={
   '#retry': HTMLElementTagNameMap['button']
   '#cancel': HTMLElementTagNameMap['button']
   '#pilotDialog': HTMLElementTagNameMap['dialog']
-  '#inspectFit tbody':HTMLTableSectionElement
+  '#inspectFit tbody': HTMLTableSectionElement
 }
-export function $<S extends string>(selector:S){
- const element=document.querySelector(selector)
- if(!element)throw Error('Missing '+selector)
- return element as S extends keyof Controls ? Controls[S] : HTMLElement
+export function $<S extends string>(selector: S) {
+  const element = document.querySelector(selector)
+  if (!element) throw Error('Missing ' + selector)
+  return element as S extends keyof Controls ? Controls[S] : HTMLElement
 }
