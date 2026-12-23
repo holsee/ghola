@@ -87,7 +87,7 @@ py -3.12 -m venv .venv
 npm run gate
 ```
 
-For a baseline comparison install the reference dependencies and run Start.cmd in a separate shell. The Python command extracts the needed original modules from local Git history at `acbe013`, enables its NumPy path, writes JPEG inputs and reference packets under target, validates the prepared motion file and runs WASM replay. The Node command measures browser and native inference on those inputs. Run outside the instrumented gate.
+For a baseline comparison install the reference dependencies and run Start.cmd in a separate shell. The Python command extracts the original modules from `c9e2af7`, the last Python version on main, writes JPEG inputs and reference packets under target, validates the prepared motion file and runs WASM replay. The Node command measures browser and native inference on those inputs. Run outside the instrumented gate.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt

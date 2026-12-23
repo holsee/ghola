@@ -6,11 +6,10 @@ import sys,os
 # Extract only baseline modules into an ignored folder. No service is started.
 dest=Path('target/reference')
 dest.mkdir(exist_ok=True)
-for name in sp.check_output(['git','ls-tree','--name-only','acbe013'],text=True).splitlines():
-    if name in {'auto_fit.py','guidance.py','native.py','observations.py','precision.py','predict.py','projection.py','refine.py','server.py','metrics.py'}:
-        (dest/name).write_bytes(sp.check_output(['git','show','acbe013:'+name]))
+for name in sp.check_output(['git','ls-tree','--name-only','c9e2af7'],text=True).splitlines():
+    if name in {'auto_fit.py','guidance.py','observations.py','precision.py','predict.py','projection.py','refine.py','server.py','metrics.py'}:
+        (dest/name).write_bytes(sp.check_output(['git','show','c9e2af7:'+name]))
 sys.path.insert(0,str(dest.resolve()))
-os.environ['GHOLA_REFERENCE']='1'
 import server as s
 from server import cv2, np
 
