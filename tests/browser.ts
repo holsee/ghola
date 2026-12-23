@@ -62,7 +62,9 @@ async function cover() {
     await page.setInputFiles('#file', 'public/image_02.jpg')
     await page.waitForFunction(() => document.querySelector('#mode')?.textContent === 'My photo')
     await page.click('#camera')
-    await page.waitForFunction(() => document.querySelector('#status')!.textContent!.includes('Live'))
+    await page.waitForFunction(() =>
+      document.querySelector('#status')!.textContent!.includes('Live'),
+    )
     await page.click('#fit')
     await page.waitForFunction(() => document.querySelector('#mode')?.textContent === 'Camera fit')
     await page.click('#camera')

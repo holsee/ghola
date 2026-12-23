@@ -6,7 +6,13 @@ type ResultProfile = {
   baseline?: number
   demo?: number
   ranges: unknown[]
-  metrics: { instant: number; precision: number; frames: number[][]; relative: number; change: number }
+  metrics: {
+    instant: number
+    precision: number
+    frames: number[][]
+    relative: number
+    change: number
+  }
 }
 type Settings = { label: string; ranges: unknown[]; profile: Partial<ResultProfile> | null }
 type Review = {
@@ -88,7 +94,9 @@ const video = $('video'),
   camera = $('#camera')
 function busy(state: boolean) {
   $('#overlay').disabled = $('#auto').disabled = state
-  document.querySelectorAll<HTMLButtonElement>('aside button').forEach((btn) => (btn.disabled = state))
+  document
+    .querySelectorAll<HTMLButtonElement>('aside button')
+    .forEach((btn) => (btn.disabled = state))
 }
 function choose(index: number, src: string, label: string) {
   lens = 1.25
@@ -149,12 +157,23 @@ async function load(i: number) {
     busy(false)
   }
 }
-function encode(image: CanvasImageSource, width: number, height: number, limit = 1280) {
+function scaled(
+  image: CanvasImageSource,
+  width: number,
+  height: number,
+  limit: number,
+  canvas = document.createElement('canvas'),
+) {
   const scale = Math.min(1, limit / Math.max(width, height))
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.round(width * scale)
-  canvas.height = Math.round(height * scale)
+  const w = Math.round(width * scale),
+    h = Math.round(height * scale)
+  if (canvas.width !== w) canvas.width = w
+  if (canvas.height !== h) canvas.height = h
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
+  return canvas
+}
+function encode(image: CanvasImageSource, width: number, height: number, limit = 1280) {
+  const canvas = scaled(image, width, height, limit)
   return new Promise<Blob>((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Encoding failed'))), 'image/jpeg', 0.94),
   )
@@ -217,8 +236,14 @@ play.onclick = async () => {
   }
 }
 const capture = (limit: number) => encode(video, video.videoWidth, video.videoHeight, limit)
-function drive(path: string, crop: Blob) {
-  return path === '/track' ? fast(crop, ranges, profile?.baseline) : get(path, crop)
+const liveCanvas = document.createElement('canvas')
+async function drive(path: string) {
+  if (path !== '/track') return get(path, await capture(640))
+  return fast(
+    scaled(video, video.videoWidth, video.videoHeight, 640, liveCanvas),
+    ranges,
+    profile?.baseline,
+  )
 }
 async function track(token: number) {
   let update = stabilize()
@@ -226,8 +251,7 @@ async function track(token: number) {
     try {
       const path = $('#quality').value
       const time = video.currentTime
-      const crop = await capture(640)
-      const data = await drive(path, crop)
+      const data = await drive(path)
       if (token !== generation) return
       if (path !== $('#quality').value) {
         update = stabilize()
@@ -400,7 +424,8 @@ function meters(info: Guidance) {
     if (!axis) continue
     const [value, goal, half] = axis
     const range = id === 'turn' ? 40 : 32
-    const pos = (n: number) => Math.max(0, Math.min(100, 100 * (strength ? n : (1 + n / range) / 2)))
+    const pos = (n: number) =>
+      Math.max(0, Math.min(100, 100 * (strength ? n : (1 + n / range) / 2)))
     const left = strength ? pos(goal) : pos(goal - half)
     row.style.setProperty('--start', left + '%')
     row.style.setProperty('--width', (strength ? 100 : pos(goal + half)) - left + '%')
@@ -572,7 +597,8 @@ $('#begin').onclick = async () => {
         return review(info, token)
       }
       if (info.elapsed) {
-        $('#feedback').textContent = 'Optimizing identity, pose and expression · ' + info.elapsed + ' s'
+        $('#feedback').textContent =
+          'Optimizing identity, pose and expression · ' + info.elapsed + ' s'
         return
       }
       await advance(info, token)

@@ -23,5 +23,10 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("prepare") {
         return prepare::run();
     }
+    if std::env::args().nth(1).as_deref() == Some("supervised") {
+        std::thread::spawn(http::start);
+        let _ = std::io::stdin().read_line(&mut String::new());
+        return;
+    }
     http::start()
 }

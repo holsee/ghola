@@ -57,18 +57,24 @@ fn error(req: Request, code: u16, msg: &str) {
     reply(req, code, "text/plain", msg.as_bytes().to_vec(), vec![])
 }
 fn mime(path: &str) -> Option<&'static str> {
-    match path.rsplit('.').next()? {
-        "js" | "mjs" => Some("text/javascript"),
-        "css" => Some("text/css"),
-        "html" => Some("text/html; charset=utf-8"),
-        "json" => Some("application/json"),
-        "wasm" => Some("application/wasm"),
-        "jpg" => Some("image/jpeg"),
-        "svg" => Some("image/svg+xml"),
-        "mp4" => Some("video/mp4"),
-        "bin" | "task" => Some("application/octet-stream"),
-        _ => None,
-    }
+    const TYPES: &[(&str, &str)] = &[
+        ("js", "text/javascript"),
+        ("mjs", "text/javascript"),
+        ("css", "text/css"),
+        ("html", "text/html; charset=utf-8"),
+        ("json", "application/json"),
+        ("wasm", "application/wasm"),
+        ("jpg", "image/jpeg"),
+        ("svg", "image/svg+xml"),
+        ("mp4", "video/mp4"),
+        ("bin", "application/octet-stream"),
+        ("task", "application/octet-stream"),
+    ];
+    let (_, extension) = path.rsplit_once('.')?;
+    TYPES
+        .iter()
+        .find(|(ext, _)| *ext == extension)
+        .map(|(_, mime)| *mime)
 }
 fn file(path: &str) -> Option<String> {
     if !path
@@ -130,12 +136,18 @@ fn analyze(mut req: Request, path: String, worker: Worker) {
     {
         return error(req, 413, "Image too large");
     }
-    match worker.run(move |e| e.request(&path, &bytes, opts)) {
+    let (result, elapsed) = worker.run(move |e| {
+        let start = std::time::Instant::now();
+        let result = e.request(&path, &bytes, opts);
+        (result, start.elapsed().as_secs_f64() * 1000.)
+    });
+    match result {
         Ok(Packet(values, gap)) => {
-            let headers = gap
+            let mut headers: Vec<_> = gap
                 .map(|v| field("X-Aperture", &v.to_string()))
                 .into_iter()
                 .collect();
+            headers.push(field("X-Compute-Ms", &elapsed.to_string()));
             reply(
                 req,
                 200,

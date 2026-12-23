@@ -4,9 +4,8 @@ import type { NormalizedLandmark } from '@mediapipe/tasks-vision'
 
 async function initialize() {
   const path = '/generated/vision_bundle.mjs'
-  const { FilesetResolver, FaceLandmarker }: typeof import('@mediapipe/tasks-vision') = await import(
-    path
-  )
+  const { FilesetResolver, FaceLandmarker }: typeof import('@mediapipe/tasks-vision') =
+    await import(path)
   const files = await FilesetResolver.forVisionTasks('/generated')
   return FaceLandmarker.createFromOptions(files, {
     baseOptions: { modelAssetPath: '/generated/face.task' },
@@ -44,11 +43,18 @@ function adjust(values: number[], ranges: unknown[]) {
   })
 }
 let detector: ReturnType<typeof initialize> | undefined
-export async function fast(blob: Blob, ranges: unknown[], baseline?: number) {
+export async function fast(
+  blob: Blob | HTMLCanvasElement,
+  ranges: unknown[],
+  baseline?: number,
+  stages?: number[],
+) {
   const model = await (detector ??= initialize())
-  const image = await createImageBitmap(blob)
+  const image = blob instanceof Blob ? await createImageBitmap(blob) : blob
+  stages?.push(performance.now())
   try {
     const result = model.detect(image)
+    stages?.push(performance.now())
     if (!result.faceLandmarks.length) throw Error('No face')
     const values = result.faceBlendshapes[0].categories.map((c) => c.score)
     adjust(values, ranges)
@@ -59,6 +65,6 @@ export async function fast(blob: Blob, ranges: unknown[], baseline?: number) {
     packet.baseline = baseline
     return packet
   } finally {
-    image.close()
+    if (image instanceof ImageBitmap) image.close()
   }
 }

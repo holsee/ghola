@@ -16,7 +16,7 @@ The walkthrough feeds a prerecorded synthetic avatar into a simulated webcam. Gh
 
 This branch uses Rust, browser WebAssembly and strict TypeScript. See the [migration report](MIGRATION.md) for implementation boundaries and verification.
 
-Install stable Rust with a native Windows linker, run `rustup target add wasm32-unknown-unknown`, and install Node.js 22.16 or later with npm. Use Python 3.12 with the Windows Python launcher, Git, curl and a recent Edge browser. Allow several GB for packages, models and the fitter. From the repository root in PowerShell run
+Install stable Rust with rustup and a native Windows linker, Node.js 22.16 or later with npm, curl, tar and a recent Edge browser. Allow several GB for dependencies, build outputs and models. From the repository root in PowerShell run
 
 ```powershell
 .\Setup.cmd
@@ -25,7 +25,7 @@ Install stable Rust with a native Windows linker, run `rustup target add wasm32-
 
 Open [the local studio](http://127.0.0.1:18658/) and keep the terminal open. Stop it with Ctrl+C. After the first setup, run only Start.cmd. To use a different free loopback port set `$env:GHOLA_PORT = '18767'` before starting and use that port in the URL.
 
-Setup installs pinned packages into `.venv`, fetches a pinned Google GNM revision into `.fitdeps`, verifies model downloads with SHA-256 and builds topology, lip contact and sample animation files locally. If you already have the five files named in [prepare.py](prepare.py), point `GHOLA_MODEL_CACHE` at their directory to reuse them. Setup still needs network access for Git, npm and pip. For a Python installation without the launcher, create `.venv` with `python -m venv .venv` first.
+Setup verifies the pinned model and native library downloads with SHA-256. It builds the local Rust service, browser WebAssembly, strict TypeScript, topology, lip contact and 241 sample motion packets. Set `GHOLA_MODEL_CACHE` to another installation directory to reuse downloads listed in [bootstrap.ts](bootstrap.ts). The first run needs npm, Cargo and rustup access. Python is unnecessary for installation, use or the application tests.
 
 ## Try the motion sample
 
@@ -65,15 +65,6 @@ Freeze the overlay and lower the wire opacity to inspect the lips. In **Auto Ref
 
 ## Checks
 
-With the studio running, open a second PowerShell terminal in the same directory. Set the same port there if you changed it. The browser tests use Edge and synthetic inputs.
-
-```powershell
-.\.venv\Scripts\python -m pip install playwright==1.66.1
-.\.venv\Scripts\python test_fit.py
-.\.venv\Scripts\python test_guidance.py
-.\.venv\Scripts\python test_pilot.py
-.\.venv\Scripts\python test_precision.py
-.\.venv\Scripts\python test_auto_ui.py
-```
+With Start.cmd running, use `npm test` from another terminal for synthetic Edge capture, fitting, registration, saved profiles and playback with WebGL and software rendering. Use `cargo test --features native` for native tests. See [migration measurements](MIGRATION.md) for the separate developer coverage gate and baseline comparison.
 
 See [release notes](CHANGELOG.md), the [O'Saasy licence](LICENSE.md) and [third-party and media notices](NOTICES.md).

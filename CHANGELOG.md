@@ -13,6 +13,10 @@
 - Fast camera tracking runs in the browser with WebAssembly, so its frames are no longer sent to the local studio. GMR, fitting and the camera overlay still send frames to the studio on your computer.
 - The head stays steadier when you hold still in Fast tracking and in the motion sample. Turns, expressions and gaze are not smoothed.
 
+### Removed
+
+- The Python server, its modules and the Python test scripts. Use Start.cmd to run the studio and `npm test` to run the browser tests.
+
 ## 0.1.0 - 2026-12-22
 
 - Fit and inspect a 3D head from a sample, photo or camera. Compare instant and guided Precision fits, inspect alignment and review Auto Refine changes.

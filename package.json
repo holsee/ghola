@@ -5,17 +5,21 @@
     "@litertjs/core": "^2.6.0",
     "@types/babel__core": "^7.20.5",
     "@types/node": "^22.20.8",
+    "@types/pngjs": "^6.0.5",
     "@types/three": "^0.188.0",
     "babel-plugin-istanbul": "^8.0.0",
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "playwright": "^1.66.1",
+    "pngjs": "^7.0.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",
     "typescript": "5.9"
   },
   "private": true,
+  "type": "module",
   "scripts": {
+    "test": "node --experimental-strip-types tests/browser.ts && node --experimental-strip-types tests/features.ts && node --experimental-strip-types tests/player.ts",
     "build": "cargo build --release --target wasm32-unknown-unknown && tsc -p tools.json && tsc && tsx assets.ts",
     "gate": ".venv\\Scripts\\python.exe -m tests.run gate",
     "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && node --experimental-strip-types probe.ts"

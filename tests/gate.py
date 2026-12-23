@@ -21,8 +21,8 @@ def native():
     host = cmd('rustc','-vV').split('host: ')[1].splitlines()[0]
     tools = Path(cmd('rustc','--print','sysroot'))/'lib/rustlib'/host/'bin'
     target = os.getenv('CARGO_BUILD_TARGET',host)
-    env = dict(os.environ,PATH=str(Path(sys.prefix,'Lib/site-packages/ai_edge_litert'))+os.pathsep+os.environ['PATH'])
-    traces = []
+    env = dict(os.environ,PATH=str(Path('target/runtime').resolve())+os.pathsep+os.environ['PATH'])
+    traces = [out/'prepare.profraw',out/'studio.profraw']
     for src, name, flags in [('src/lib.rs','units',['--test']),('src/bin/inference.rs','infer',[])]:
         exe=out/(name+'.exe')
         sp.check_call(['rustc','--edition=2021','--target',target,'-C','instrument-coverage','--emit=link,obj',src,'-o',exe,*flags])
@@ -33,7 +33,7 @@ def native():
                    env=dict(env,LLVM_PROFILE_FILE=str(trace)))
             traces.append(trace)
     sp.check_call([tools/'llvm-profdata','merge','-sparse',*traces,'-o',out/'test.profdata'])
-    report=cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o',
+    report=cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o','-object',out/'covered.o',
                '-instr-profile=target/test.profdata','-format=lcov')
     hits=defaultdict(list)
     for row in report.splitlines():
@@ -41,6 +41,15 @@ def native():
         if row.startswith('DA:'):
             line,count=map(int,row[3:].split(',')[:2])
             hits[file].append((line,None,count>0))
+    # LLVM line records cannot separate nested closures sharing a line.
+    # Use source-column region counts only for functions without distinct lines.
+    detail=json.loads(cmd(tools/'llvm-cov','export',out/'units.o','-object',out/'infer.o',
+                          '-object',out/'covered.o','-instr-profile=target/test.profdata'))
+    for fn in detail['data'][0]['functions']:
+        for line,col,_,_,count,index,_,kind in fn['regions']:
+            if kind==0:
+                source=Path(fn['filenames'][index]).resolve()
+                entries[source].append((line,col-1,count>0))
     return hits
 
 
@@ -74,12 +83,12 @@ def measure(path,hits):
                name.text.decode() if name else '<anonymous>',cc,len(points),coverage,cc**2*(1-coverage)**3+cc]
 
 
+entries=defaultdict(list)
 hits=native()
 from tests.node_hits import collect
-entries=defaultdict(list)
 collect(hits,os.environ['NODE_V8_COVERAGE'],entries)
 sources={}
-for test in ['browser','test_precision_first','test_precision','test_auto_ui_first','test_auto_ui']:
+for test in ['browser','client','test_precision_first','test_precision','test_auto_ui_first','test_auto_ui']:
     for name,data in json.loads((out/(test+'.json')).read_text(encoding='utf8')).items():
         if name in sources:
             assert sources[name]['statementMap']==data['statementMap']

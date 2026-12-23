@@ -25,19 +25,28 @@ function archive(path: string) {
     if (name === 'b' && header.includes("'<f8'")) {
       return Buffer.from(Float32Array.from(new Float64Array(b.slice(start).buffer)).buffer)
     }
-    if (!(header.includes("'<f4'") || header.includes("'<i4'")) || !header.includes("'fortran_order': False"))
+    if (
+      !(header.includes("'<f4'") || header.includes("'<i4'")) ||
+      !header.includes("'fortran_order': False")
+    )
       throw Error(path + ' ' + name)
     return Buffer.from(b.buffer, b.byteOffset + start, b.length - start)
   }
 }
 const head = archive('head')
-mkdirSync('target/model',{recursive:true})
-for(const name of ['quads','vertex_groups','mirror_indices','skinning_weights'])writeFileSync('target/model/'+name,head(name))
-const metrics=JSON.parse(readFileSync('results.json','utf8'))
-for(let i=1;i<=4;i++){
- const values=archive('precision'+i)
- const pair=['instant','precision'].map(k=>Array.from(new Float32Array(Uint8Array.from(values(k)).buffer)))
- writeFileSync(dir+'demo'+i+'.json',JSON.stringify({pair,metrics:metrics[i-1],ranges:[]}))
+mkdirSync('target/model', { recursive: true })
+for (const name of ['quads', 'vertex_groups', 'mirror_indices', 'skinning_weights'])
+  writeFileSync('target/model/' + name, head(name))
+const metrics = JSON.parse(readFileSync('results.json', 'utf8'))
+for (let i = 1; i <= 4; i++) {
+  const values = archive('precision' + i)
+  const pair = ['instant', 'precision'].map((k) =>
+    Array.from(new Float32Array(Uint8Array.from(values(k)).buffer)),
+  )
+  writeFileSync(
+    dir + 'demo' + i + '.json',
+    JSON.stringify({ pair, metrics: metrics[i - 1], ranges: [] }),
+  )
 }
 writeFileSync(
   dir + 'basis.bin',
