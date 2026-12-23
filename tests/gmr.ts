@@ -58,7 +58,8 @@ async function run() {
   if (option('save'))
     writeFileSync(option('save'), Buffer.concat(packets.map((p) => new Uint8Array(p.buffer))))
   if (option('compare')) compare(packets, option('compare'))
-  if (process.env.GHOLA_GMR === 'cpu') return
+  if (process.env.GHOLA_GMR === 'cpu')
+    return console.log('SKIPPED the graphics card and speed checks, because GHOLA_GMR=cpu')
   assert(
     warm.every((row) => row.stages.some(([name]) => name === 'gmr-gpu')),
     'GMR ran on the CPU. See the reason in the studio output',

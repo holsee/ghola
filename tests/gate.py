@@ -21,15 +21,14 @@ def native():
     host = cmd('rustc','-vV').split('host: ')[1].splitlines()[0]
     tools = Path(cmd('rustc','--print','sysroot'))/'lib/rustlib'/host/'bin'
     target = os.getenv('CARGO_BUILD_TARGET',host)
-    env = dict(os.environ,PATH=str(Path('target/runtime').resolve())+os.pathsep+os.environ['PATH'])
     for src, name, flags in [('src/lib.rs','units',['--test']),('src/bin/inference.rs','infer',[])]:
-        exe=out/(name+'.exe')
-        sp.check_call(['rustc','--edition=2021','--target',target,'-C','instrument-coverage','--emit=link,obj',src,'-o',exe,*flags])
+        exe=out/(name+('.exe' if os.name=='nt' else ''))
+        sp.check_call(['rustc','--edition=2021','--target',target,'-L','target/runtime','-C','instrument-coverage','--emit=link,obj',src,'-o',exe,*flags])
         for mode,side in ([('gmr',252),('glr',448)] if not flags else [('unit',0)]):
             trace=out/(mode+'.profraw')
             trace.unlink(missing_ok=True)
             sp.run([exe,*([mode] if side else [])],stdout=sp.PIPE,input=bytes(side*side*3),check=True,
-                   env=dict(env,LLVM_PROFILE_FILE=str(trace)))
+                   env=dict(os.environ,LLVM_PROFILE_FILE=str(trace)))
     # Function hashes differ between optimized service and test builds.
     # Export each object with only its own profiles. Merge by source location.
     lines=defaultdict(bool)
@@ -105,8 +104,11 @@ for name,report in sources.items():
     for index,loc in report['statementMap'].items():
         pos=loc['start']
         hits[Path(name).resolve()].append((pos['line'],pos['column'],report['s'][index]>0))
+# lite.rs binds functions that only the Windows library exports.
+other=None if os.name=='nt' else Path('src/lite.rs')
+if other:print('Not measured on this system:',other)
 paths=[*Path('src').rglob('*.rs'),*Path('web').glob('*.ts'),*Path('.').glob('*.ts'),*Path('tests').glob('*.ts')]
-rows=sorted((r for p in paths for r in measure(p,hits[p.resolve()])),key=lambda r:-r[-1])
+rows=sorted((r for p in paths if p!=other for r in measure(p,hits[p.resolve()])),key=lambda r:-r[-1])
 with (out/'crap.csv').open('w',newline='') as f:
     writer=csv.writer(f)
     writer.writerow(['path','line','column','function','complexity','points','coverage','CRAP'])
