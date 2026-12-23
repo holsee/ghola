@@ -1,7 +1,8 @@
 use super::{Frame, Result};
-use std::ffi::c_void;
+use std::ffi::{c_ulong, c_void};
 type Handle = *mut c_void;
-#[link(name = "libturbojpeg", kind = "raw-dylib")]
+#[cfg_attr(windows, link(name = "libturbojpeg", kind = "raw-dylib"))]
+#[cfg_attr(unix, link(name = "turbojpeg"))]
 extern "C" {
     fn tjInitCompress() -> Handle;
     fn tjCompress2(
@@ -12,7 +13,7 @@ extern "C" {
         height: i32,
         format: i32,
         out: *mut *mut u8,
-        n: *mut u32,
+        n: *mut c_ulong,
         sub: i32,
         quality: i32,
         flags: i32,
@@ -23,7 +24,7 @@ extern "C" {
     fn tjDecompressHeader3(
         h: Handle,
         src: *const u8,
-        n: u32,
+        n: c_ulong,
         w: *mut i32,
         height: *mut i32,
         sub: *mut i32,
@@ -32,7 +33,7 @@ extern "C" {
     fn tjDecompress2(
         h: Handle,
         src: *const u8,
-        n: u32,
+        n: c_ulong,
         out: *mut u8,
         w: i32,
         pitch: i32,
@@ -58,7 +59,7 @@ impl Frame {
                 return Err("JPEG decoder unavailable");
             }
             let (mut w, mut h, mut sub, mut color) = (0, 0, 0, 0);
-            let n = bytes.len() as u32;
+            let n = bytes.len() as c_ulong;
             let status = tjDecompressHeader3(
                 decoder.0,
                 bytes.as_ptr(),

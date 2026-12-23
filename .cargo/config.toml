@@ -1,2 +1,10 @@
 [target.wasm32-unknown-unknown]
 rustflags = ["-C", "target-feature=+simd128"]
+
+# Setup places the native libraries in target/runtime. Programs find them there
+# from target/runtime, target/release and the folders where Cargo runs tests.
+[target.x86_64-unknown-linux-gnu]
+rustflags = [
+  "-L", "target/runtime",
+  "-C", "link-arg=-Wl,-rpath,$ORIGIN:$ORIGIN/../runtime:$ORIGIN/../../runtime:$ORIGIN/../../../../../runtime",
+]

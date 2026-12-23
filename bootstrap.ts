@@ -14,12 +14,7 @@ import { unzipSync } from 'fflate'
 const hf = 'https://huggingface.co/google/'
 const glr =
   hf + 'glr-v4/resolve/e7139c988ea7c1c6f0fc481fc0a5d7198f0f217a/v4_0/tflite/glr_head_small/'
-const files = [
-  [
-    'target/runtime/jpeg.tgz',
-    'https://github.com/JuliaBinaryWrappers/JpegTurbo_jll.jl/releases/download/JpegTurbo-v3.2.2/JpegTurbo.v3.2.2.x86_64-w64-mingw32.tar.gz',
-    '8a3a9d190cbc420b118bb1d86da15624514c8a7415711e9368702af313033d5e',
-  ],
+const models = [
   [
     'model.tflite',
     hf +
@@ -46,26 +41,58 @@ const files = [
     glr + 'metadata.json',
     '6e3426d4e9d84eeef0fc6fd29b00ed01ce7ea57d7da85e729a00c16bf41102b2',
   ],
+]
+const jpeg =
+  'https://github.com/JuliaBinaryWrappers/JpegTurbo_jll.jl/releases/download/JpegTurbo-v3.2.2/JpegTurbo.v3.2.2.x86_64-'
+const pypi = 'https://files.pythonhosted.org/packages/'
+const windows = [
+  [
+    'target/runtime/jpeg.tgz',
+    jpeg + 'w64-mingw32.tar.gz',
+    '8a3a9d190cbc420b118bb1d86da15624514c8a7415711e9368702af313033d5e',
+  ],
   [
     'target/runtime/mp.zip',
-    'https://files.pythonhosted.org/packages/b3/e6/6dfe1e42762837831be891206f7a860acb5f6df56c0b911c03d58b6adcbf/mediapipe-1.5.0-py3-none-win_amd64.whl',
+    pypi +
+      'b3/e6/6dfe1e42762837831be891206f7a860acb5f6df56c0b911c03d58b6adcbf/mediapipe-1.5.0-py3-none-win_amd64.whl',
     '7e259ee37ddbdfa3acf9f76f45d30ba366c78ac22c31093a0eeaaf05113eada7',
   ],
   [
     'target/runtime/lite.zip',
-    'https://files.pythonhosted.org/packages/43/dc/9e87cd7f47d17db3144d1325057934b557395e82862c0c5400e6513f28f4/ai_edge_litert-2.5.0-cp312-cp312-win_amd64.whl',
+    pypi +
+      '43/dc/9e87cd7f47d17db3144d1325057934b557395e82862c0c5400e6513f28f4/ai_edge_litert-2.5.0-cp312-cp312-win_amd64.whl',
     'e60b8fbce0cd9b9fa2751500951d14ea0a3f845a4fec8ccaf250ffbc2b66c68c',
   ],
 ]
+const linux = [
+  [
+    'target/runtime/jpeg.tgz',
+    jpeg + 'linux-gnu.tar.gz',
+    'ea8b135bd5319c2e8456af94fee2639c1734e115bef247060f8024fd439f1f39',
+  ],
+  [
+    'target/runtime/mp.zip',
+    pypi +
+      '6a/43/228438b0d3758fa2796fc0cdc3e01a6c5a193646c9b0f2bd1260c8008c95/mediapipe-1.5.0-py3-none-manylinux_2_28_x86_64.whl',
+    '1d1b1ef3be8037627342b19cfb8b16e482a406850d8c3f8439664b59774b6223',
+  ],
+  [
+    'target/runtime/lite.zip',
+    pypi +
+      '68/ea/3a8ed4e44849d5f5b8364073ed32ded4322b35c22bd1242c846860c53ad1/ai_edge_litert-2.5.0-cp312-cp312-manylinux_2_27_x86_64.whl',
+    '6d3ece7af6b2bb80442740f0c7f65da4947501528ff34bce819abe1ac0f8300c',
+  ],
+]
+const native = process.platform === 'win32'
 function extract(file: string) {
   const contents = unzipSync(readFileSync(file), {
     filter: (entry) =>
-      /\/(libmediapipe.dll|dxcompiler.dll|libLiteRt.dll|libLiteRtWebGpuAccelerator.dll|LICENSE[^/]*|NOTICE[^/]*)$/i.test(
+      /\/(libmediapipe\.(dll|so)|dxcompiler\.dll|libLiteRt\.(dll|so)|libLiteRtWebGpuAccelerator\.dll|LICENSE[^/]*|NOTICE[^/]*)$/i.test(
         entry.name,
       ),
   })
   for (const [name, bytes] of Object.entries(contents)) {
-    const dest = name.endsWith('.dll') ? basename(name) : basename(file) + '-' + basename(name)
+    const dest = /\.(dll|so)$/.test(name) ? basename(name) : basename(file) + '-' + basename(name)
     writeFileSync(join('target/runtime', dest), bytes)
   }
 }
@@ -75,7 +102,7 @@ async function prepare([name, url, digest]: string[]) {
   if (src !== name) {
     if (existsSync(cache)) copyFileSync(cache, src)
     else
-      execFileSync('curl.exe', ['-fsSL', '--retry', '3', '-o', src, url], {
+      execFileSync('curl', ['-fsSL', '--retry', '3', '-o', src, url], {
         stdio: 'inherit',
       })
   }
@@ -84,19 +111,22 @@ async function prepare([name, url, digest]: string[]) {
   if (hash.digest('hex') !== digest) throw Error('Checksum mismatch ' + src)
   if (src !== name) renameSync(src, name)
   if (name.endsWith('.tgz')) {
-    execFileSync('tar.exe', [
-      '-xf',
-      name,
-      '-C',
-      'target/runtime',
-      'bin/libturbojpeg.dll',
-      'share/licenses',
-    ])
-    copyFileSync('target/runtime/bin/libturbojpeg.dll', 'target/runtime/libturbojpeg.dll')
+    const [library, link] = native
+      ? ['bin/libturbojpeg.dll', 'libturbojpeg.dll']
+      : ['lib/libturbojpeg.so.0.5.0', 'libturbojpeg.so.0']
+    execFileSync('tar', ['-xf', name, '-C', 'target/runtime', library, 'share/licenses'])
+    copyFileSync('target/runtime/' + library, 'target/runtime/' + link)
+    if (!native) copyFileSync('target/runtime/' + library, 'target/runtime/libturbojpeg.so')
   }
   if (name.endsWith('.zip')) extract(name)
 }
 mkdirSync('target/runtime', { recursive: true })
+// `libraries` or `models` fetches only that part.
+const part = process.argv[2]
+const files = [
+  ...(part === 'models' ? [] : native ? windows : linux),
+  ...(part === 'libraries' ? [] : models),
+]
 Promise.all(files.map(prepare)).catch((error) => {
   console.error(error)
   process.exitCode = 1

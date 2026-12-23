@@ -1,4 +1,4 @@
-//! LiteRT 2.5.0 compiled model API on the WebGPU accelerator.
+//! LiteRT 2.5.0 compiled model API, on the WebGPU accelerator or the CPU.
 //! Declarations follow litert/c/*.h at tag v2.5.0.
 use std::{
     ffi::{c_char, c_void, CStr, CString},
@@ -22,16 +22,43 @@ struct EnvOption {
 type TensorType = [u32; 18];
 const LIBRARY_DIR: i32 = 22;
 const STRING: i32 = 8;
+const CPU: i32 = 1;
 const GPU: i32 = 2;
+// Holds the accelerator beside dxcompiler.dll, which Dawn resolves from its own folder.
+const LIBRARIES: &CStr = c"target/runtime";
 // Field numbers in the TFLite Model table.
 const SUBGRAPHS: usize = 2;
 const SIGNATURES: usize = 7;
 const READ: i32 = 0;
 const WRITE: i32 = 1;
 // kLiteRtDelegatePrecisionFp32. The default 16-bit mode corrupts GMR outputs.
-const SETTINGS: &CStr = c"precision = 2\n";
+const PRECISE: &CStr = c"precision = 2\n";
 
-#[link(name = "libLiteRt", kind = "raw-dylib")]
+pub struct Device {
+    kind: i32,
+    options: &'static CStr,
+    settings: CString,
+}
+impl Device {
+    pub fn gpu() -> Self {
+        Self {
+            kind: GPU,
+            options: c"gpu_options",
+            settings: PRECISE.to_owned(),
+        }
+    }
+    #[cfg_attr(windows, allow(dead_code))]
+    pub fn cpu(threads: i32) -> Self {
+        Self {
+            kind: CPU,
+            options: c"xnnpack",
+            settings: CString::new(format!("num_threads = {threads}\n")).unwrap(),
+        }
+    }
+}
+
+#[cfg_attr(windows, link(name = "libLiteRt", kind = "raw-dylib"))]
+#[cfg_attr(unix, link(name = "LiteRt"))]
 extern "C" {
     fn LiteRtCreateEnvironment(n: i32, options: *const EnvOption, out: *mut Handle) -> i32;
     fn LiteRtDestroyEnvironment(h: Handle);
@@ -117,24 +144,25 @@ fn get<T>(step: &str, mut value: T, call: impl FnOnce(*mut T) -> i32) -> Result<
 fn handle(step: &str, call: impl FnOnce(*mut Handle) -> i32) -> Result<Handle, String> {
     get(step, std::ptr::null_mut(), call)
 }
-unsafe fn options() -> Result<Owned, String> {
+unsafe fn options(device: Device) -> Result<Owned, String> {
     let options = Owned(
         handle("options", |p| LiteRtCreateOptions(p))?,
         LiteRtDestroyOptions,
     );
     check(
         "accelerator",
-        LiteRtSetOptionsHardwareAccelerators(options.0, GPU),
+        LiteRtSetOptionsHardwareAccelerators(options.0, device.kind),
     )?;
-    let settings = SETTINGS.to_owned().into_raw().cast();
+    let settings = device.settings.into_raw().cast();
     let opaque = handle("settings", |p| {
-        LiteRtCreateOpaqueOptions(c"gpu_options".as_ptr(), settings, free, p)
+        LiteRtCreateOpaqueOptions(device.options.as_ptr(), settings, free, p)
     })?;
     check("settings", LiteRtAddOpaqueOptions(options.0, opaque))?;
     Ok(options)
 }
-unsafe fn compile(env: &Owned, model: &Owned) -> Result<Owned, String> {
-    let options = options()?;
+unsafe fn compile(device: Device, env: &Owned, model: &Owned) -> Result<Owned, String> {
+    let gpu = device.kind == GPU;
+    let options = options(device)?;
     let compiled = Owned(
         handle("compile", |p| {
             LiteRtCreateCompiledModel(env.0, model.0, options.0, p)
@@ -144,7 +172,7 @@ unsafe fn compile(env: &Owned, model: &Owned) -> Result<Owned, String> {
     let complete = get("delegation", false, |p| {
         LiteRtCompiledModelIsNonCpuFullyAccelerated(compiled.0, p)
     })?;
-    if !complete {
+    if gpu && !complete {
         return Err("some operations would run on the CPU".into());
     }
     Ok(compiled)
@@ -219,19 +247,19 @@ struct Loaded {
     env: Owned,
 }
 impl Loaded {
-    // The accelerator sits in `dir` beside dxcompiler.dll, which Dawn resolves
-    // from its own folder.
-    unsafe fn open(dir: &CStr, file: &str) -> Result<Self, String> {
+    unsafe fn open(device: Device, file: &str) -> Result<Self, String> {
         let bytes = read(file).map_err(|e| e.to_string())?;
         let library = EnvOption {
             tag: LIBRARY_DIR,
             value: Any {
                 kind: STRING,
-                value: dir.as_ptr(),
+                value: LIBRARIES.as_ptr(),
             },
         };
         let env = Owned(
-            handle("environment", |p| LiteRtCreateEnvironment(1, &library, p))?,
+            handle("environment", |p| {
+                LiteRtCreateEnvironment(i32::from(device.kind == GPU), &library, p)
+            })?,
             LiteRtDestroyEnvironment,
         );
         let model = Owned(
@@ -241,7 +269,7 @@ impl Loaded {
             LiteRtDestroyModel,
         );
         Ok(Self {
-            compiled: compile(&env, &model)?,
+            compiled: compile(device, &env, &model)?,
             model,
             _bytes: bytes,
             env,
@@ -276,16 +304,16 @@ impl Loaded {
     }
 }
 /// The first signature of a model with one input. The buffers drop before the model they belong to.
-pub struct Gpu {
+pub struct Compiled {
     input: Owned,
     outputs: Vec<(CString, Owned)>,
     model: Loaded,
     signature: usize,
 }
-impl Gpu {
-    pub fn open(dir: &CStr, file: &str, signature: &CStr) -> Result<Self, String> {
+impl Compiled {
+    pub fn open(device: Device, file: &str, signature: &CStr) -> Result<Self, String> {
         unsafe {
-            let model = Loaded::open(dir, file)?;
+            let model = Loaded::open(device, file)?;
             let (index, signature) = find(&model.model, signature)?;
             let count = get("outputs", 0, |p| LiteRtGetNumSignatureOutputs(signature, p))?;
             let outputs = (0..count).map(|i| model.output(index, signature, i));

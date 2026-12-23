@@ -260,10 +260,15 @@ fn synthetic(e: &Engine, reader: &mut impl Read) -> Result<Vec<f32>> {
     }
     Ok(packet)
 }
+const FFMPEG: &str = if cfg!(windows) {
+    "node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe"
+} else {
+    "node_modules/@ffmpeg-installer/linux-x64/ffmpeg"
+};
 fn pilot(e: &mut Engine) -> Result<()> {
     let frame = Frame::decode(&fs::read("pilot-neutral.jpg").expect("Missing portrait"))?;
     let fit = e.fit(&frame, e.detect(&frame, false)?, true)?;
-    let mut ff = Command::new("node_modules/@ffmpeg-installer/win32-x64/ffmpeg.exe")
+    let mut ff = Command::new(FFMPEG)
         .args([
             "-v",
             "error",

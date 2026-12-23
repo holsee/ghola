@@ -1,5 +1,9 @@
 //! Owns the GMR model on its own thread, so loading never delays Fast tracking.
-use super::{gpu::Gpu, lite::Runner, model::floats};
+use super::{
+    compiled::{Compiled, Device},
+    lite::Runner,
+    model::floats,
+};
 use ghola::{EX, ID};
 use std::{
     ffi::CStr,
@@ -15,7 +19,7 @@ const OUTPUTS: [(&CStr, usize); 3] = [
 const TOLERANCE: f32 = 0.05;
 type Values = Result<Vec<f32>, String>;
 enum Backend {
-    Gpu(Gpu),
+    Gpu(Compiled),
     Cpu(Runner),
 }
 fn cpu() -> Backend {
@@ -77,17 +81,19 @@ fn verify(values: &[f32], reference: &[f32]) -> Result<f32, String> {
     }
     Ok(error)
 }
-fn accelerated(crop: &[u8], reference: &[f32]) -> Result<Backend, String> {
-    if std::env::var("GHOLA_GMR").as_deref() == Ok("cpu") {
-        return Err("GHOLA_GMR=cpu".into());
-    }
-    let mut gpu = Backend::Gpu(Gpu::open(c"target/runtime", "model.tflite", c"inference")?);
+fn accelerated(file: &str, crop: &[u8], reference: &[f32]) -> Result<Backend, String> {
+    let mut gpu = Backend::Gpu(Compiled::open(Device::gpu(), file, c"inference")?);
     verify(&gpu.values(crop)?, reference)?;
     Ok(gpu)
 }
 fn open(crop: &[u8], reference: &[f32]) -> Backend {
     let start = std::time::Instant::now();
-    let backend = accelerated(crop, reference).unwrap_or_else(|reason| {
+    let gpu = if std::env::var("GHOLA_GMR").as_deref() == Ok("cpu") {
+        Err("GHOLA_GMR=cpu".into())
+    } else {
+        accelerated("model.tflite", crop, reference)
+    };
+    let backend = gpu.unwrap_or_else(|reason| {
         println!("GMR uses the CPU, which is much slower: {reason}");
         let mut slow = cpu();
         slow.infer(crop);
@@ -122,6 +128,10 @@ impl Gmr {
         self.jobs.send(crop).expect("GMR stopped");
         self.results.recv().expect("GMR stopped")
     }
+}
+#[test]
+fn reports_unusable_models() {
+    assert!(accelerated("missing.tflite", &[], &[]).is_err());
 }
 #[test]
 fn rejects_inaccurate_accelerators() {

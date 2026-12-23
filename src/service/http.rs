@@ -239,8 +239,12 @@ pub fn start() {
         .iter()
         .find_map(|k| std::env::var(k).ok()?.parse::<u16>().ok())
         .unwrap_or(18658);
+    // Requests must still name 127.0.0.1. Only a container, whose published port
+    // stays on the host's loopback address, needs to listen more widely.
+    let bind = std::env::var("GHOLA_BIND").unwrap_or("127.0.0.1".into());
     let host = format!("127.0.0.1:{port}");
-    let server = tiny_http::Server::http(&host).expect("Cannot start local studio");
+    let server =
+        tiny_http::Server::http(format!("{bind}:{port}")).expect("Cannot start local studio");
     let worker = Worker::new();
     println!("Ghola http://{host}");
     let server = std::sync::Arc::new(server);

@@ -2,12 +2,16 @@ use detector::{Detector, Face};
 use ghola::{ID, N, REST};
 use model::*;
 use serde_json::{json, Value};
+#[path = "../compiled.rs"]
+mod compiled;
+#[cfg(all(windows, test))]
+#[path = "../cpu.rs"]
+mod cpu;
 mod detector;
 mod gmr;
-#[path = "../gpu.rs"]
-mod gpu;
 mod jpeg;
-#[path = "../lite.rs"]
+#[cfg_attr(windows, path = "../lite.rs")]
+#[cfg_attr(unix, path = "../cpu.rs")]
 mod lite;
 mod model;
 type Result<T> = std::result::Result<T, &'static str>;

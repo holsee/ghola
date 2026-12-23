@@ -1,4 +1,4 @@
-//! ABI declarations match the pinned MediaPipe Tasks 1.5.0 Windows C library.
+//! ABI declarations match the pinned MediaPipe Tasks 1.5.0 C library.
 use super::{Frame, Result};
 use std::{
     ffi::{c_char, c_void},
@@ -78,7 +78,8 @@ struct Output {
     scores: List<List<Category>>,
     matrices: List<Matrix>,
 }
-#[link(name = "libmediapipe", kind = "raw-dylib")]
+#[cfg_attr(windows, link(name = "libmediapipe", kind = "raw-dylib"))]
+#[cfg_attr(unix, link(name = "mediapipe"))]
 extern "C" {
     fn MpFaceLandmarkerCreate(options: *const Options, model: *mut Ptr, error: *mut Ptr) -> i32;
     fn MpFaceLandmarkerClose(model: Ptr, error: *mut Ptr) -> i32;

@@ -2,7 +2,12 @@ use std::{
     ffi::CStr,
     io::{self, Read, Write},
 };
-#[path = "../lite.rs"]
+#[cfg(unix)]
+#[allow(dead_code)]
+#[path = "../compiled.rs"]
+mod compiled;
+#[cfg_attr(windows, path = "../lite.rs")]
+#[cfg_attr(unix, path = "../cpu.rs")]
 mod lite;
 use lite::Runner;
 fn serve(
