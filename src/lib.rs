@@ -30,11 +30,10 @@ pub fn camera_pose(rot: &[f32], pose: &mut [f32]) {
 }
 
 thread_local! {
-    static BUFFER: RefCell<Vec<f32>> = RefCell::new(vec![0.; MODEL+INPUT+PACKET+fast::CHANNELS*EX]);
+    static BUFFER: RefCell<Vec<f32>> = RefCell::new(vec![0.; MODEL+INPUT+PACKET+fast::CHANNELS*N]);
 }
 #[no_mangle]
 pub extern "C" fn buffer() -> *mut f32 {
-    SYSTEM.with_borrow(|_| ());
     BUFFER.with_borrow_mut(|b| b.as_mut_ptr())
 }
 #[no_mangle]
@@ -86,30 +85,14 @@ mod tests {
     }
 }
 
-thread_local! {
- static SYSTEM:RefCell<Vec<f64>>=RefCell::new(vec![0.;fast::SIZE]);
-}
-#[no_mangle]
-pub extern "C" fn observe() {
-    SYSTEM.with_borrow_mut(|system| {
-        BUFFER.with_borrow(|b| fast::accumulate(system, &b[MODEL..MODEL + INPUT]))
-    });
-}
-#[no_mangle]
-pub extern "C" fn train() {
-    SYSTEM.with_borrow_mut(|system| {
-        BUFFER.with_borrow_mut(|b| fast::solve(system, &mut b[MODEL + INPUT + PACKET..]))
-    });
-}
 #[no_mangle]
 pub extern "C" fn track() {
     BUFFER.with_borrow_mut(|b| {
-        let (body, map) = b.split_at_mut(MODEL + INPUT + PACKET);
-        fast::predict(&mut body[MODEL..MODEL + INPUT], map);
-    });
-    compute(false);
+        let (body, basis) = b.split_at_mut(MODEL + INPUT + PACKET);
+        let (head, motion) = body.split_at_mut(MODEL + INPUT + REST);
+        fast::packet(&head[MODEL..MODEL + INPUT], basis, motion)
+    })
 }
-
 #[test]
 fn full_and_motion_packets() {
     assert!(!buffer().is_null());
@@ -128,12 +111,7 @@ fn full_and_motion_packets() {
     BUFFER.with_borrow_mut(|b| {
         b[MODEL..MODEL + INPUT].fill(0.);
         b[MODEL + 2] = 1.;
-        b[MODEL + fast::CHANNELS] = 1.45;
-    });
-    observe();
-    train();
-    BUFFER.with_borrow_mut(|b| {
-        b[MODEL + fast::CHANNELS] = 0.;
+        b[MODEL + INPUT + PACKET + 2 * N] = 0.5;
         b[MODEL + ID + EX + 9] = 0.75;
     });
     track();

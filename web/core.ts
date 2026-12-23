@@ -5,8 +5,6 @@ type Core = {
   memory: WebAssembly.Memory
   buffer(): number
   compute(full: number): void
-  observe(): void
-  train(): void
   track(): void
 }
 async function binary(name: string) {
@@ -25,19 +23,9 @@ async function start() {
   const input = arena.subarray(model, model + 672)
   let trained: Promise<void> | undefined
   async function fit() {
-    const data = await Promise.all([1, 2, 3, 4].map((i) => binary('training' + i + '.bin')))
-    for (const bytes of data) {
-      const values = new Float32Array(bytes),
-        n = values.length / 435
-      if (!Number.isInteger(n) || !n) throw Error('Invalid training set')
-      for (let i = 0; i < n; i++) {
-        input.set(values.subarray(i * 52, i * 52 + 52))
-        const offset = n * 52 + i * 383
-        input.set(values.subarray(offset, offset + 383), 52)
-        api.observe()
-      }
-    }
-    api.train()
+    const basis = new Float32Array(await binary('fast.bin'))
+    if (basis.length !== vertices * 52) throw Error('Incompatible Fast basis')
+    new Float32Array(api.memory.buffer, offset + arena.byteLength, basis.length).set(basis)
   }
   async function predict(values: number[], pose: number[]) {
     if (values.length !== 52 || pose.length !== 9) throw Error('Incompatible detector')

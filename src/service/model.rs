@@ -29,7 +29,7 @@ pub struct Model {
     pub groups: Vec<f32>,
     pub idx: Vec<usize>,
     pub edges: Vec<(usize, usize)>,
-    map: Vec<f32>,
+    pub compact: Vec<f32>,
 }
 impl Model {
     pub fn load() -> Self {
@@ -55,12 +55,13 @@ impl Model {
                 edges.insert((a.min(b), a.max(b)));
             }
         }
+        let compact = fast::project(&training(), &data[REST * (ID + 1)..]);
         Self {
             data,
             groups,
             idx,
             edges: edges.into_iter().collect(),
-            map: training(),
+            compact,
         }
     }
     pub fn shape(&self, id: &[f32]) -> Vec<f32> {
@@ -102,9 +103,8 @@ impl Model {
                 }
             }
         }
-        fast::predict(&mut input, &self.map);
-        let mut result = input[645..].to_vec();
-        result.extend(self.delta(&input[ID..ID + EX]));
+        let mut result = vec![0.; 27 + N];
+        fast::packet(&input, &self.compact, &mut result);
         result
     }
 }

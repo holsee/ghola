@@ -62,14 +62,26 @@ fn eye(b: &[f32]) -> [f32; 9] {
     ]
 }
 
-pub fn predict(input: &mut [f32], mapping: &[f32]) {
-    let (b, tail) = input.split_at_mut(super::ID);
-    let (expression, rot) = tail.split_at_mut(EX);
-    expression.fill(0.);
-    blend(expression, mapping, &b[..CHANNELS]);
-    let matrix = eye(b);
-    rot[18..27].copy_from_slice(&matrix);
-    rot[27..].copy_from_slice(&matrix);
+// The learned map and the expression basis are both linear. Compose them
+// once to read 52 vertex rows per live frame instead of 383.
+pub fn project(mapping: &[f32], basis: &[f32]) -> Vec<f32> {
+    let mut result = vec![0.; CHANNELS * super::N];
+    for (weights, dst) in mapping
+        .chunks_exact(EX)
+        .zip(result.chunks_exact_mut(super::N))
+    {
+        blend(dst, basis, weights);
+    }
+    result
+}
+pub fn packet(input: &[f32], basis: &[f32], output: &mut [f32]) {
+    let (pose, delta) = output.split_at_mut(27);
+    pose[..9].copy_from_slice(&input[645..654]);
+    let matrix = eye(input);
+    pose[9..18].copy_from_slice(&matrix);
+    pose[18..].copy_from_slice(&matrix);
+    delta.fill(0.);
+    blend(delta, basis, &input[..CHANNELS]);
 }
 
 #[test]
@@ -83,10 +95,10 @@ fn ridge_and_gaze() {
     solve(&mut system, &mut map);
     let mut input = [0.; super::INPUT];
     input[4] = 1.;
-    predict(&mut input, &map);
-    assert!((input[super::ID] - 1.).abs() < 1e-6);
-    assert_eq!(
-        input[super::INPUT - 9..],
-        [1., 0., 0., 0., 1., 0., 0., 0., 1.]
-    );
+    let mut basis = vec![0.; super::N * EX];
+    basis[0] = 1.;
+    let mut out = vec![0.; 27 + super::N];
+    packet(&input, &project(&map, &basis), &mut out);
+    assert!((out[27] - 1.).abs() < 1e-6);
+    assert_eq!(out[18..27], [1., 0., 0., 0., 1., 0., 0., 0., 1.]);
 }

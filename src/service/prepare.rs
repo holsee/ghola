@@ -287,6 +287,11 @@ fn pilot(e: &mut Engine) -> Result<()> {
 }
 pub fn run() {
     let mut e = Engine::new();
+    fs::write(
+        "public/generated/fast.bin",
+        bytemuck::cast_slice(&e.model.compact),
+    )
+    .unwrap();
     let q = indices("quads");
     fs::write("public/topology.json", topology(&e.model, &q).to_string()).unwrap();
     fs::write("next/contact.json", contact(&q).to_string()).unwrap();
