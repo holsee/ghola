@@ -21,6 +21,7 @@
     "probe": "esbuild node_modules/@litertjs/core/dist/index.js --bundle --format=esm --outfile=node_modules/@litertjs/core/dist/probe.js && node --experimental-strip-types probe.ts"
   },
   "dependencies": {
+    "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "@mediapipe/tasks-vision": "^1.5.0"
   }
 }

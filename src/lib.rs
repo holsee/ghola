@@ -1,12 +1,12 @@
-mod fast;
+pub mod fast;
 use std::cell::RefCell;
-const N: usize = 17821 * 3;
-const REST: usize = N + 12;
-const ID: usize = 253;
-const EX: usize = 383;
-const MODEL: usize = REST * (ID + 1) + EX * N;
-const INPUT: usize = ID + EX + 36;
-const PACKET: usize = REST + 27 + N;
+pub const N: usize = 17821 * 3;
+pub const REST: usize = N + 12;
+pub const ID: usize = 253;
+pub const EX: usize = 383;
+pub const MODEL: usize = REST * (ID + 1) + EX * N;
+pub const INPUT: usize = ID + EX + 36;
+pub const PACKET: usize = REST + 27 + N;
 
 pub fn blend(output: &mut [f32], basis: &[f32], coefficients: &[f32]) {
     assert_eq!(basis.len(), output.len() * coefficients.len());
