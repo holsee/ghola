@@ -96,28 +96,28 @@ function extract(file: string) {
     writeFileSync(join('target/runtime', dest), bytes)
   }
 }
+const downloads = process.env.GHOLA_MODEL_CACHE || '.'
+function fetchTo(part: string, name: string, url: string) {
+  const cache = join(downloads, name)
+  if (existsSync(cache)) copyFileSync(cache, part)
+  else execFileSync('curl', ['-fsSL', '--retry', '3', '-o', part, url], { stdio: 'inherit' })
+}
+const runtime = 'target/runtime/'
+const [library, copies] = native
+  ? ['bin/libturbojpeg.dll', ['libturbojpeg.dll']]
+  : ['lib/libturbojpeg.so.0.5.0', ['libturbojpeg.so.0', 'libturbojpeg.so']]
+function unpack(file: string) {
+  execFileSync('tar', ['-xf', file, '-C', runtime, library, 'share/licenses'])
+  for (const copy of copies) copyFileSync(runtime + library, runtime + copy)
+}
 async function prepare([name, url, digest]: string[]) {
-  const cache = join(process.env.GHOLA_MODEL_CACHE || '.', name)
   const src = existsSync(name) ? name : name + '.part'
-  if (src !== name) {
-    if (existsSync(cache)) copyFileSync(cache, src)
-    else
-      execFileSync('curl', ['-fsSL', '--retry', '3', '-o', src, url], {
-        stdio: 'inherit',
-      })
-  }
+  if (src !== name) fetchTo(src, name, url)
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(src)) hash.update(chunk)
   if (hash.digest('hex') !== digest) throw Error('Checksum mismatch ' + src)
   if (src !== name) renameSync(src, name)
-  if (name.endsWith('.tgz')) {
-    const [library, link] = native
-      ? ['bin/libturbojpeg.dll', 'libturbojpeg.dll']
-      : ['lib/libturbojpeg.so.0.5.0', 'libturbojpeg.so.0']
-    execFileSync('tar', ['-xf', name, '-C', 'target/runtime', library, 'share/licenses'])
-    copyFileSync('target/runtime/' + library, 'target/runtime/' + link)
-    if (!native) copyFileSync('target/runtime/' + library, 'target/runtime/libturbojpeg.so')
-  }
+  if (name.endsWith('.tgz')) unpack(name)
   if (name.endsWith('.zip')) extract(name)
 }
 mkdirSync('target/runtime', { recursive: true })
